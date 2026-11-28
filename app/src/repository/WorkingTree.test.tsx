@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test } from "vitest";
@@ -155,11 +155,12 @@ test("it tells the page how many changes are staged, unstaged and conflicted, fo
   const user = userEvent.setup();
   const { tallies } = renderWorkingTree(workingTree(changed));
   await screen.findByText("4 changes.");
-  expect(tallies.at(-1)).toEqual({ staged: 1, unstaged: 2, conflicted: 1, more: false });
+  // Told from an effect, which can run just after the list is drawn.
+  await waitFor(() => expect(tallies.at(-1)).toEqual({ staged: 1, unstaged: 2, conflicted: 1, more: false }));
 
   await user.click(within(section("Unstaged")).getByRole("button", { name: "Stage all" }));
   await screen.findByRole("button", { name: "notes.md Added" });
-  expect(tallies.at(-1)).toEqual({ staged: 3, unstaged: 0, conflicted: 1, more: false });
+  await waitFor(() => expect(tallies.at(-1)).toEqual({ staged: 3, unstaged: 0, conflicted: 1, more: false }));
   // Never nought while it reads again.
   expect(tallies).not.toContainEqual({ staged: 0, unstaged: 0, conflicted: 0, more: false });
 });

@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.14.0",
+    "@anthropic-ai/sdk": "1.15.0",
     "@codemirror/commands": "6.11.2",
     "@codemirror/language": "6.13.1",
     "@codemirror/language-data": "6.5.2",
@@ -22,16 +22,16 @@
     "@google/genai": "3.6.1",
     "@lezer/common": "1.5.7",
     "@lezer/highlight": "1.2.5",
-    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
-    "@tauri-apps/plugin-dialog": "^2.8.4",
-    "@tauri-apps/plugin-http": "^2.9.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
-    "lucide-react": "^1.82.0",
-    "openai": "7.65.0",
+    "lucide-react": "^1.85.0",
+    "openai": "7.66.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "simple-icons": "^16.38.1"
+    "simple-icons": "^16.39.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
@@ -42,6 +42,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "axe-core": "^4.14.1",

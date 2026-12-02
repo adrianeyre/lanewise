@@ -112,6 +112,8 @@ pnpm typecheck   # tsc for app/, bench/ and website/
 pnpm test        # cargo test --workspace, then Vitest in app/, bench/ and website/
 ```
 
+CI splits them into jobs that run side by side on each operating system, a Rust job and a UI job, beside the Commit graph benchmark in two halves (ADR 0057). The Rust job runs the tests under [cargo-nextest](https://nexte.st/), which runs every test binary at once; `cargo nextest run --workspace` does the same here once it's installed. On Ubuntu it measures coverage too, and Codecov shows it on the README and each pull request (`.github/codecov.yml`). For the UI's own: `pnpm --filter @lanewise/app test --coverage`, which writes `app/coverage/`, and for the Rust's, with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov): `cargo llvm-cov nextest --workspace --html`.
+
 `cargo fmt --all` fixes the formatting `pnpm lint` finds. Each package's own checks run alone too, such as `pnpm --filter @lanewise/app test`, or `pnpm --filter @lanewise/app exec vitest` to watch as you edit. The UI tests draw into jsdom and check each drawing with axe, so everything runs headless.
 
 ## 6. The Commit graph benchmark

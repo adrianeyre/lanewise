@@ -1,7 +1,14 @@
 # Lanewise
 
 [![CI](https://github.com/adrianeyre/lanewise/actions/workflows/ci.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/ci.yml)
-[![Release](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml)
+[![Coverage](https://codecov.io/gh/adrianeyre/lanewise/graph/badge.svg?branch=main)](https://codecov.io/gh/adrianeyre/lanewise)
+[![Release](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Flanewise.adrianeyre.co.uk%2F&label=website)](https://lanewise.adrianeyre.co.uk/)
+[![Latest release](https://img.shields.io/github/v/release/adrianeyre/lanewise?sort=semver)](https://github.com/adrianeyre/lanewise/releases/latest)
+[![Node](https://img.shields.io/badge/node-%3E%3D26-339933?logo=node.js&logoColor=white)](package.json)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](package.json)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![semantic-release](https://img.shields.io/badge/semantic--release-conventionalcommits-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
 
 A free, open-source desktop Git client for Windows and macOS, with a visual commit graph and AI-assisted merge conflict resolution. Its source is at [`adrianeyre/lanewise`](https://github.com/adrianeyre/lanewise), under the MIT licence.
 
@@ -138,6 +145,7 @@ Every document in `docs/` is linked here, and from [the documentation's own inde
 - [ADR 0054: A Content-Security-Policy for the project website, and its downloads the Release it is built from](docs/architectural-decision-record/0054-a-content-security-policy-for-the-project-website-and-its-downloads-the-release-it-is-built-from.md)
 - [ADR 0055: Web Mode reached only from its own page, with a fresh Access token, and never handed a key](docs/architectural-decision-record/0055-web-mode-reached-only-from-its-own-page-with-a-fresh-access-token-and-never-handed-a-key.md)
 - [ADR 0056: The Activity indicator moved by the user, and the Working tree row with its counts](docs/architectural-decision-record/0056-the-activity-indicator-moved-by-the-user-and-the-working-tree-row-with-its-counts.md)
+- [ADR 0057: CI split into jobs that run side by side, with coverage reported to Codecov](docs/architectural-decision-record/0057-ci-split-into-jobs-that-run-side-by-side-with-coverage-reported-to-codecov.md)
 
 </details>
 

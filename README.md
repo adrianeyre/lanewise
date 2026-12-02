@@ -1,13 +1,14 @@
 # Lanewise
 
 [![CI](https://github.com/adrianeyre/lanewise/actions/workflows/ci.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/ci.yml)
-[![Release](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml)
-[![CodeQL](https://github.com/adrianeyre/lanewise/actions/workflows/codeql.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/codeql.yml)
-[![Code coverage](https://codecov.io/gh/adrianeyre/lanewise/graph/badge.svg)](https://codecov.io/gh/adrianeyre/lanewise)
-[![Latest Release](https://img.shields.io/github/v/release/adrianeyre/lanewise?label=release)](https://github.com/adrianeyre/lanewise/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/adrianeyre/lanewise/total)](https://github.com/adrianeyre/lanewise/releases)
-[![Licence: MIT](https://img.shields.io/github/license/adrianeyre/lanewise?label=licence)](LICENSE)
-[![Platforms: Windows and macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-informational)](https://lanewise.adrianeyre.co.uk/)
+[![Coverage](https://codecov.io/gh/adrianeyre/lanewise/graph/badge.svg?branch=main)](https://codecov.io/gh/adrianeyre/lanewise)
+[![Release](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Flanewise.adrianeyre.co.uk%2F&label=website)](https://lanewise.adrianeyre.co.uk/)
+[![Latest release](https://img.shields.io/github/v/release/adrianeyre/lanewise?sort=semver)](https://github.com/adrianeyre/lanewise/releases/latest)
+[![Node](https://img.shields.io/badge/node-%3E%3D26-339933?logo=node.js&logoColor=white)](package.json)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](package.json)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![semantic-release](https://img.shields.io/badge/semantic--release-conventionalcommits-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
 
 A free, open-source desktop Git client for Windows and macOS, with a visual commit graph and AI-assisted merge conflict resolution. Its source is at [`adrianeyre/lanewise`](https://github.com/adrianeyre/lanewise), under the MIT licence.
 

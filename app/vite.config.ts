@@ -41,5 +41,11 @@ export default defineConfig({
   test: {
     // A test that draws the UI opts into jsdom with a `// @vitest-environment jsdom` first line.
     environment: "node",
+    // Only with `--coverage`, as CI's Ubuntu UI job runs it to report to Codecov (ADR 0057): the UI's own source.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      reporter: ["text-summary", "lcov"],
+    },
   },
 });

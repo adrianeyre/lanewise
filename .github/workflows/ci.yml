@@ -7,6 +7,12 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    # Codecov's upload token, which `release.yml` passes on. A fork's pull
+    # request has no secrets, and Codecov takes a public repository's
+    # coverage without one then (ADR 0057).
+    secrets:
+      CODECOV_TOKEN:
+        required: false
 
 # A new push to a pull request makes the run for the previous one worthless.
 # Runs on main are never cancelled, so each commit there keeps its result.
@@ -27,19 +33,30 @@ env:
   CARGO_PROFILE_TEST_DEBUG: 0
   CARGO_TERM_COLOR: always
 
+# The three checks CLAUDE.md asks for before a commit, on every operating
+# system Lanewise is built on (PRD §11): Windows and macOS, which it ships
+# for, and Linux, which it is developed and tested on. They are split into
+# jobs that run side by side, so the run takes as long as its slowest job
+# rather than all of them in turn (ADR 0057): the Rust's `pnpm lint` and
+# `pnpm test`, the UI's, and the Commit graph benchmark in two halves.
 jobs:
-  # The three checks CLAUDE.md asks for before a commit, on every operating
-  # system Lanewise is built on (PRD §11): Windows and macOS, which it ships
-  # for, and Linux, which it is developed and tested on.
-  check:
-    name: Lint, typecheck and test (${{ matrix.os }})
+  # cargo fmt, clippy and the Rust tests. The tests run under cargo-nextest,
+  # which runs every test binary at once where `cargo test` runs them one
+  # after another. On Ubuntu they run under cargo-llvm-cov too, for Codecov.
+  # nextest runs no doctests; the workspace has none, and the first one needs
+  # a `cargo test --workspace --doc` step here.
+  rust:
+    name: Rust lint and test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         # macos-latest is Apple Silicon.
         os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            coverage: true
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -51,6 +68,67 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev libxdo-dev
 
+      # Every runner has rustup. It installs the current stable Rust directly
+      # rather than through an action, since the usual one, dtolnay/rust-toolchain,
+      # is versioned by branch and has no release to pin. cargo-llvm-cov
+      # needs llvm-tools.
+      - run: >-
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt${{ matrix.coverage && ',llvm-tools' || '' }}
+          && rustup default stable
+
+      # Caches ~/.cargo's registry and git checkouts and the dependencies built
+      # in target/, keyed on the OS, the Rust version and Cargo.lock. After the
+      # toolchain, so its key has the version that was installed.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      # Their prebuilt releases, each at its latest.
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: ${{ matrix.coverage && 'cargo-nextest,cargo-llvm-cov' || 'cargo-nextest' }}
+
+      # Tests that need Git run the runner's own `git` and fail, naming it, if
+      # it is older than the 2.40 Lanewise requires (ADR 0002). Printed here
+      # so every run's log says which one it was.
+      - run: git --version
+
+      # `pnpm lint`'s Rust half; the UI job runs oxlint.
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # `pnpm test`'s Rust half.
+      - if: ${{ !matrix.coverage }}
+        run: cargo nextest run --workspace
+      - if: ${{ matrix.coverage }}
+        run: cargo llvm-cov nextest --workspace --lcov --output-path lcov.info
+
+      # Coverage is reported, never a reason to fail the run (`.github/codecov.yml`).
+      - if: ${{ matrix.coverage }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: lcov.info
+          flags: rust
+          disable_search: true
+          disable_telem: true
+          fail_ci_if_error: false
+
+  # oxlint, tsc, Vitest in app/, bench/ and website/, and the project website's
+  # build. The UI tests and the website read `cargo metadata` for the Credits,
+  # so this job has Rust and the crate registry, but builds no Rust.
+  ui:
+    name: UI lint, typecheck and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            coverage: true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       # Reads pnpm's version from `packageManager` in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -60,43 +138,64 @@ jobs:
           node-version: 26
           cache: pnpm
 
-      # Every runner has rustup. It installs the current stable Rust directly
-      # rather than through an action, since the usual one, dtolnay/rust-toolchain,
-      # is versioned by branch and has no release to pin.
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
-
-      # Caches ~/.cargo's registry and git checkouts and the dependencies built
-      # in target/, keyed on the OS, the Rust version and Cargo.lock. After the
-      # toolchain, so its key has the version that was installed.
+      # For `cargo metadata`, with the registry it reads cached and nothing built.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      # Tests that need Git run the runner's own `git` and fail, naming it, if
-      # it is older than the 2.40 Lanewise requires (ADR 0002). Printed here
-      # so every run's log says which one it was.
-      - run: git --version
+        with:
+          cache-targets: false
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+
+      # `pnpm lint`'s UI half; the Rust job runs cargo fmt and clippy.
+      - run: pnpm exec oxlint --deny-warnings
       - run: pnpm typecheck
-      # The Rust tests, then Vitest, whose axe checks fail the run too.
-      - run: pnpm test
+
+      # `pnpm test`'s UI half, package by package as the root `test` script
+      # runs it, whose axe checks fail the run too. On Ubuntu with coverage of
+      # the UI's source, for Codecov.
+      - run: pnpm --filter @lanewise/app test ${{ matrix.coverage && '--coverage' || '' }}
+      - run: pnpm --filter @lanewise/bench test
+      - run: pnpm --filter @lanewise/website test
+
       # The project website builds, drawing its page into index.html, as
       # `release.yml` builds it for GitHub Pages (ADR 0031).
       - run: pnpm website:build
+
+      - if: ${{ matrix.coverage }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: app/coverage/lcov.info
+          flags: ui
+          disable_search: true
+          disable_telem: true
+          fail_ci_if_error: false
 
   # The Commit graph's performance targets on git/git (PRD §11), measured by
   # bench/ in the release build under Xvfb. It fails the run if the first
   # screen takes 2 s or more, or a frame is held up while the history is laid
   # out. The shared runners are too noisy to judge frame rates or memory on,
   # so those are only reported, in the results it uploads (bench/README.md).
+  # The scrolls are most of its time, so they're split in two halves that run
+  # side by side, each launching the app and opening the repository as a
+  # whole run does. Scrolling the whole history stays in one half, twice,
+  # since memory is judged by the second pass against the first.
   graph-benchmark:
-    name: Commit graph benchmark (ubuntu-latest)
+    name: Commit graph benchmark, ${{ matrix.part }} (ubuntu-latest)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: short scrolls
+            scrolls: wheel,fling,scrollbar
+          - part: whole history
+            scrolls: whole,whole again
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # As for the check job, and WebKitGTK's WebDriver and Xvfb to drive it. Ubuntu 26.04 renamed
+      # As for the Rust job, and WebKitGTK's WebDriver and Xvfb to drive it. Ubuntu 26.04 renamed
       # the driver's package from webkit2gtk-driver to webkitgtk-webdriver.
       - run: |
           sudo apt-get update
@@ -112,7 +211,10 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Both halves build the same release, so they share one cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: graph-benchmark
 
       # The latest release of tauri-driver, which carries WebDriver to the app.
       - run: cargo install tauri-driver --locked
@@ -127,11 +229,32 @@ jobs:
       # A runner is a fresh machine drawing in software, whose first launch
       # compiles Mesa's shaders, as a user's machine does only once, so a
       # launch that isn't measured opens the repository first (ADR 0043).
-      - run: xvfb-run -a -s "-screen 0 1280x800x24" pnpm bench:graph --repository "$RUNNER_TEMP/git" --warm-up --check
+      - env:
+          SCROLLS: ${{ matrix.scrolls }}
+        run: xvfb-run -a -s "-screen 0 1280x800x24" pnpm bench:graph --repository "$RUNNER_TEMP/git" --scrolls "$SCROLLS" --warm-up --check
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: graph-benchmark
+          name: graph-benchmark ${{ matrix.part }}
           path: bench/results/
           if-no-files-found: ignore
+
+  # One check that says the whole run passed, whatever its jobs are called,
+  # for a ruleset to require.
+  passed:
+    name: CI passed
+    needs: [rust, ui, graph-benchmark]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "::error title=CI failed::A job ended as $result: $RESULTS"
+              exit 1
+            fi
+          done

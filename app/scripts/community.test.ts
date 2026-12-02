@@ -59,7 +59,7 @@ const PNPM_COMMANDS = ["install", "exec", "--filter", "--version"];
 /** The top-level folders a path in the documents can start with. */
 const TRACKED = ["app", "bench", "catalog", "commands", "core", "desktop", "docs", "eval", "graph", "serve", "spikes", "website", ".github", ".sandcastle"];
 /** Paths the documents name that are written by a build or a run, never committed. */
-const WRITTEN = ["app/dist", "website/dist", "bench/results", "eval/results", "eval/.repositories", "CHANGELOG.md"];
+const WRITTEN = ["app/dist", "app/coverage", "website/dist", "bench/results", "eval/results", "eval/.repositories", "CHANGELOG.md"];
 
 /** The names of the files Git has, for a file the documents name alone, such as `ci.yml`. */
 const TRACKED_NAMES = new Set(

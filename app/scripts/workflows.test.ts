@@ -29,6 +29,10 @@ interface Step {
 interface Job {
   /** A workflow this job calls in place of steps of its own. */
   uses?: string;
+  /** The secrets it passes the workflow it calls. */
+  secrets?: string | Record<string, string>;
+  "runs-on"?: string;
+  if?: string;
   needs?: string | string[];
   permissions?: Record<string, string>;
   environment?: string | { name: string };
@@ -138,6 +142,57 @@ test("code scanning reads the Rust, the TypeScript and the workflows on each pul
     queries: "security-extended",
   });
   expect(step("analyze")?.with).toEqual({ category: "/language:${{ matrix.language }}" });
+});
+
+// The run takes as long as its slowest job, so they all start at once, and
+// one check at the end says whether every one passed (ADR 0057).
+describe("CI's jobs, side by side", () => {
+  const ci = workflow("ci.yml");
+
+  test("every job but the last starts at once, and the last needs them all, whatever they ended as", () => {
+    const waiting = Object.entries(ci.jobs).filter(([, job]) => job.needs !== undefined);
+    expect(waiting.map(([name]) => name)).toEqual(["passed"]);
+    const passed = ci.jobs.passed as Job;
+    expect(passed.needs).toEqual(Object.keys(ci.jobs).filter((name) => name !== "passed"));
+    expect(passed.if).toBe("always()");
+  });
+
+  test("the Rust and the UI are each checked on Ubuntu, Windows and macOS", () => {
+    for (const name of ["rust", "ui"]) {
+      expect({ name, os: ci.jobs[name]?.strategy?.matrix?.os }).toEqual({ name, os: ["ubuntu-latest", "windows-latest", "macos-latest"] });
+    }
+    const runs = Object.values(ci.jobs).flatMap((job) => (job.steps ?? []).flatMap((step) => (step.run ? [step.run] : [])));
+    for (const check of ["cargo fmt --all --check", "cargo clippy --workspace --all-targets -- -D warnings", "pnpm exec oxlint --deny-warnings", "pnpm typecheck", "pnpm website:build"]) {
+      expect({ check, run: runs.includes(check) }).toEqual({ check, run: true });
+    }
+  });
+
+  test("the UI job tests every package the root test script does", () => {
+    const script = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts.test as string;
+    const packages = [...script.matchAll(/--filter (\S+) test/g)].map(([, name]) => name);
+    expect(packages.length).toBeGreaterThan(0);
+    const runs = (ci.jobs.ui?.steps ?? []).flatMap((step) => (step.run ? [step.run] : []));
+    expect(packages.filter((name) => !runs.some((run) => run.startsWith(`pnpm --filter ${name} test`)))).toEqual([]);
+  });
+
+  test("the benchmark's halves between them scroll every way it has", () => {
+    const halves = ci.jobs["graph-benchmark"]?.strategy?.matrix?.include as { scrolls: string }[];
+    const source = readFileSync(join(root, "bench", "src", "graph.ts"), "utf8");
+    const scenarios = [...source.matchAll(/^\s*\{?\s*name: "([^"]+)",/gm)].map(([, name]) => name);
+    expect(scenarios.length).toBeGreaterThan(0);
+    expect(halves.flatMap((half) => half.scrolls.split(",")).toSorted()).toEqual(scenarios.toSorted());
+    // Memory is judged by the second pass over the whole history against the first, so they share a launch.
+    expect(halves.some((half) => half.scrolls === "whole,whole again")).toBe(true);
+  });
+
+  test("the release workflow hands it Codecov's token alone, by name, and never every secret", () => {
+    expect(workflow("release.yml").jobs.verify?.secrets).toEqual({ CODECOV_TOKEN: "${{ secrets.CODECOV_TOKEN }}" });
+    expect(ci.on.workflow_call).toEqual({ secrets: { CODECOV_TOKEN: { required: false } } });
+    const inheriting = WORKFLOWS.flatMap((file) =>
+      Object.entries(workflow(file).jobs).flatMap(([name, job]) => (job.secrets === "inherit" ? [`${file} ${name}`] : [])),
+    );
+    expect(inheriting).toEqual([]);
+  });
 });
 
 /** The action a step uses, without its commit. */

@@ -2,6 +2,12 @@
 
 [![CI](https://github.com/adrianeyre/lanewise/actions/workflows/ci.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/ci.yml)
 [![Release](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/release.yml)
+[![CodeQL](https://github.com/adrianeyre/lanewise/actions/workflows/codeql.yml/badge.svg)](https://github.com/adrianeyre/lanewise/actions/workflows/codeql.yml)
+[![Code coverage](https://codecov.io/gh/adrianeyre/lanewise/graph/badge.svg)](https://codecov.io/gh/adrianeyre/lanewise)
+[![Latest Release](https://img.shields.io/github/v/release/adrianeyre/lanewise?label=release)](https://github.com/adrianeyre/lanewise/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/adrianeyre/lanewise/total)](https://github.com/adrianeyre/lanewise/releases)
+[![Licence: MIT](https://img.shields.io/github/license/adrianeyre/lanewise?label=licence)](LICENSE)
+[![Platforms: Windows and macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-informational)](https://lanewise.adrianeyre.co.uk/)
 
 A free, open-source desktop Git client for Windows and macOS, with a visual commit graph and AI-assisted merge conflict resolution. Its source is at [`adrianeyre/lanewise`](https://github.com/adrianeyre/lanewise), under the MIT licence.
 
@@ -138,6 +144,7 @@ Every document in `docs/` is linked here, and from [the documentation's own inde
 - [ADR 0054: A Content-Security-Policy for the project website, and its downloads the Release it is built from](docs/architectural-decision-record/0054-a-content-security-policy-for-the-project-website-and-its-downloads-the-release-it-is-built-from.md)
 - [ADR 0055: Web Mode reached only from its own page, with a fresh Access token, and never handed a key](docs/architectural-decision-record/0055-web-mode-reached-only-from-its-own-page-with-a-fresh-access-token-and-never-handed-a-key.md)
 - [ADR 0056: The Activity indicator moved by the user, and the Working tree row with its counts](docs/architectural-decision-record/0056-the-activity-indicator-moved-by-the-user-and-the-working-tree-row-with-its-counts.md)
+- [ADR 0057: CI split into jobs that run side by side, with coverage reported to Codecov](docs/architectural-decision-record/0057-ci-split-into-jobs-that-run-side-by-side-with-coverage-reported-to-codecov.md)
 
 </details>
 

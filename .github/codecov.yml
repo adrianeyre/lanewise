@@ -1,0 +1,23 @@
+# Codecov's settings for the coverage CI uploads (ADR 0057). Coverage is
+# reported, on the README and each pull request, and never fails a check:
+# the tests are what must pass.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+# The Rust, from cargo-llvm-cov on Ubuntu, and the UI's source, from Vitest's
+# v8 coverage. Each flag's figure is carried forward when a run doesn't send it.
+flags:
+  rust:
+    carryforward: true
+  ui:
+    carryforward: true
+
+comment:
+  layout: "condensed_header, diff, flags"
+  require_changes: true

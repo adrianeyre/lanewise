@@ -55,7 +55,7 @@ Paths are relative to where you run it. A fresh clone has no commit-graph file, 
 | `--native-driver` | found on `PATH` | `WebKitWebDriver`, if it isn't on `PATH` |
 | `--port` | `4444` | |
 | `--launches` | `3` | How many times to launch the app and open the repository |
-| `--scrolls` | all of them | A comma-separated list, such as `wheel,fling` |
+| `--scrolls` | all of them | A comma-separated list, such as `wheel,fling`. CI runs `wheel,fling,scrollbar` and `whole,whole again` in two jobs side by side (ADR 0057) |
 | `--out` | `bench/results` | |
 | `--check` | off | Exit with 1 if the first screen or layout misses its target, as CI does |
 | `--warm-up` | off | First launch the app and open the repository once more, unmeasured, as CI does. A fresh machine, as each CI runner is, has empty caches a user's fills once and keeps: drawing in software, its first launch compiles Mesa's shaders, which took git/git's first screen from about 1.3 s to 3 s or more (ADR 0043). The report says it was used |

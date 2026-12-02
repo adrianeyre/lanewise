@@ -37,6 +37,10 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
+    # Only Codecov's upload token, by name: never `inherit`, which would hand
+    # the called workflow every secret, the Update key's among them (ADR 0053, ADR 0057).
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # semantic-release (`.releaserc.json`): `feat:` makes a minor version,
   # `fix:`, `perf:`, `refactor:`, `revert:` and `build:` a patch, a `!` or

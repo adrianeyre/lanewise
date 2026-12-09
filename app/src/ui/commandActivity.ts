@@ -77,6 +77,7 @@ const WORDS: Words = {
   startPull: () => "Starting the pull…",
   startPush: () => "Starting the push…",
   deleteRemoteBranch: ({ remote, branch }) => `Deleting ${quoted(branch)} on ${remote}…`,
+  deleteRemoteTag: ({ remote, tag }) => `Deleting the tag ${quoted(tag)} on ${remote}…`,
   remoteProgress: null,
   cancelRemote: () => "Cancelling…",
   remoteOperation: null,

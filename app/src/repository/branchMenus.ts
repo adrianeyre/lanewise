@@ -77,16 +77,26 @@ export function openRemoteBranch(actions: BranchActions, refs: BranchesAndRemote
   else actions.checkOut(target);
 }
 
+/** `items` as a submenu called `label`, or nothing if there are none. */
+export function submenu(label: "Branch" | "Tag", id: string, items: MenuItem[]): MenuItem[] {
+  return items.length === 0 ? [] : [{ kind: "submenu", id: `${label.toLowerCase()}:${id}`, label, items }];
+}
+
+/** “name”, after an item's words, when there's more than one of its kind in the menu. */
+const naming = (name: string, named: boolean) => (named ? ` “${name}”` : "");
+
 /**
- * Deleting a local branch, `local`, and its Upstream's branch on its
- * remote, together or on their own: each that there is. The current branch
- * can't be deleted locally, so only its branch on the remote is offered.
+ * Deleting a local branch, `local`, its Upstream's branch on its remote,
+ * `onRemote`, or both, each that there is, for the Branch submenu. The
+ * current branch can't be deleted locally, so only its branch on the
+ * remote is offered. With `named`, each item names the branch.
  */
 export function deleteItems(
   actions: BranchActions,
   local: { name: string; current: boolean } | null,
   onRemote: BranchOnRemote | null,
   id: string,
+  named = false,
 ): MenuItem[] {
   const items: MenuItem[] = [];
   const canDeleteLocal = local !== null && !local.current;
@@ -94,7 +104,7 @@ export function deleteItems(
     items.push({
       kind: "action",
       id: `delete:${id}`,
-      label: `Delete “${local.name}”`,
+      label: `Delete local branch${naming(local.name, named)}`,
       onSelect: () => actions.remove(local.name),
     });
   }
@@ -102,14 +112,14 @@ export function deleteItems(
     items.push({
       kind: "action",
       id: `deleteOnRemote:${id}`,
-      label: `Delete “${onRemote.name}” on ${onRemote.remote}…`,
+      label: `Delete ${onRemote.remote} branch${naming(onRemote.branch, named)}…`,
       onSelect: () => actions.removeOnRemote(onRemote),
     });
     if (canDeleteLocal) {
       items.push({
         kind: "action",
         id: `deleteBoth:${id}`,
-        label: `Delete “${local.name}” and “${onRemote.name}”…`,
+        label: `Delete both branches${naming(local.name, named)}…`,
         onSelect: () => actions.removeOnRemote(onRemote, local.name),
       });
     }
@@ -118,11 +128,61 @@ export function deleteItems(
 }
 
 /**
- * Starting a branch or a tag at `start`, and resetting the current branch to
- * it, unless `start` is where the current branch is already.
+ * The remote a tag is deleted on, as Git's own default for a push is:
+ * `origin` if there is one, or else the first remote, or `null` with none.
  */
-export function atCommitItems(
-  actions: BranchActions,
+export function tagRemote(refs: BranchesAndRemotes | null): string | null {
+  const configured = refs?.remotes.filter((remote) => remote.configured) ?? [];
+  return (configured.find((remote) => remote.name === "origin") ?? configured[0])?.name ?? null;
+}
+
+/**
+ * Renaming the tag `name`, and deleting it here, on `remote`, or both, for
+ * the Tag submenu. Without a remote, it's only deleted here. With `named`,
+ * each item names the tag.
+ */
+export function tagItems(
+  more: CommitActions,
+  name: string,
+  remote: string | null,
+  id: string,
+  named = false,
+): MenuItem[] {
+  const items: MenuItem[] = [
+    {
+      kind: "action",
+      id: `renameTag:${id}`,
+      label: `Rename tag${naming(name, named)}…`,
+      onSelect: () => more.renameTag(name),
+    },
+    {
+      kind: "action",
+      id: `deleteTag:${id}`,
+      label: `Delete local tag${naming(name, named)}…`,
+      onSelect: () => more.deleteTag(name),
+    },
+  ];
+  if (remote !== null) {
+    items.push(
+      {
+        kind: "action",
+        id: `deleteTagOnRemote:${id}`,
+        label: `Delete ${remote} tag${naming(name, named)}…`,
+        onSelect: () => more.deleteTagOnRemote(name, remote, false),
+      },
+      {
+        kind: "action",
+        id: `deleteTagBoth:${id}`,
+        label: `Delete both tags${naming(name, named)}…`,
+        onSelect: () => more.deleteTagOnRemote(name, remote, true),
+      },
+    );
+  }
+  return items;
+}
+
+/** Resetting the current branch, `into`, to `start`, in each mode, named `named`: nothing if it's there already. */
+export function resetItems(
   more: CommitActions | null,
   start: StartCommit,
   named: string,
@@ -130,18 +190,9 @@ export function atCommitItems(
   isHead: boolean,
   id: string,
 ): MenuItem[] {
-  const items: MenuItem[] = [
+  if (more === null || isHead) return [];
+  return [
     {
-      kind: "action",
-      id: `new:${id}`,
-      label: `New branch from ${named}…`,
-      onSelect: () => actions.create({ kind: "commit", commit: start }),
-    },
-  ];
-  if (more === null) return items;
-  items.push({ kind: "action", id: `tag:${id}`, label: `New tag at ${named}…`, onSelect: () => more.tag(start) });
-  if (!isHead) {
-    items.push({
       kind: "submenu",
       id: `reset:${id}`,
       label: `Reset ${into} to ${named}`,
@@ -151,7 +202,6 @@ export function atCommitItems(
         label,
         onSelect: () => more.reset(start, mode),
       })),
-    });
-  }
-  return items;
+    },
+  ];
 }

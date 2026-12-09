@@ -61,15 +61,27 @@ pub trait Remotes {
         branch: &str,
         cancel: &Cancel,
     ) -> Result<RemoteBranchDeleted, RemoteError>;
+
+    /// Deletes the tag `tag` on `remote` with `git push`, for everyone who
+    /// uses the remote. The tag here is left alone. A tag the remote never
+    /// had, or has lost already, is said to be. The remote can refuse, as
+    /// for a tag it protects, and says why.
+    fn delete_remote_tag(
+        &self,
+        git: &Git,
+        remote: &str,
+        tag: &str,
+        cancel: &Cancel,
+    ) -> Result<RemoteBranchDeleted, RemoteError>;
 }
 
-/// What deleting a branch on a remote did.
+/// What deleting a branch, or a tag, on a remote did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemoteBranchDeleted {
     /// The remote deleted it.
     Deleted,
-    /// The remote had no such branch any more: only its remote-tracking
-    /// branch here was left, and that has gone too.
+    /// The remote had no such branch, or tag, any more: a branch's
+    /// remote-tracking branch here, if it was left, has gone too.
     AlreadyGone,
 }
 
@@ -463,24 +475,64 @@ impl Remotes for Repository {
         branch: &str,
         cancel: &Cancel,
     ) -> Result<RemoteBranchDeleted, RemoteError> {
+        let deleted = self.delete_remote_ref(git, remote, "refs/heads/", branch, cancel)?;
+        // Its remote-tracking branch goes too, if the push left it.
+        let tracking = format!("refs/remotes/{remote}/{branch}");
+        git.command(["update-ref", "-d", tracking.as_str()])
+            .current_dir(self.root())
+            .output()?;
+        Ok(deleted)
+    }
+
+    fn delete_remote_tag(
+        &self,
+        git: &Git,
+        remote: &str,
+        tag: &str,
+        cancel: &Cancel,
+    ) -> Result<RemoteBranchDeleted, RemoteError> {
+        self.delete_remote_ref(git, remote, "refs/tags/", tag, cancel)
+    }
+}
+
+/// Where a push goes.
+struct PushTarget {
+    remote: String,
+    /// The branch on the remote, such as `refs/heads/main`.
+    remote_ref: String,
+    /// The Upstream's shortened name, such as `origin/main`.
+    name: String,
+    /// How many commits the push takes, if that can be told.
+    commits: Option<usize>,
+}
+
+impl Repository {
+    /// Deletes the ref `{namespace}{name}`, a branch or a tag, on `remote`
+    /// with `git push`, saying whether the remote had it.
+    fn delete_remote_ref(
+        &self,
+        git: &Git,
+        remote: &str,
+        namespace: &str,
+        name: &str,
+        cancel: &Cancel,
+    ) -> Result<RemoteBranchDeleted, RemoteError> {
         if !self.has_remote(remote) {
             return Err(RemoteError::RemoteNotFound {
                 remote: remote.into(),
             });
         }
-        let remote_ref = format!("refs/heads/{branch}");
-        let valid = !branch.is_empty()
-            && !branch.starts_with('-')
-            && branch != "HEAD"
+        let remote_ref = format!("{namespace}{name}");
+        let valid = !name.is_empty()
+            && !name.starts_with('-')
+            && name != "HEAD"
             && git
                 .command(["check-ref-format", remote_ref.as_str()])
                 .current_dir(self.root())
                 .output()
                 .is_ok();
         if !valid {
-            return Err(RemoteError::InvalidName {
-                name: branch.into(),
-            });
+            return Err(RemoteError::InvalidName { name: name.into() });
         }
         let refspec = format!(":{remote_ref}");
         let ended = git
@@ -491,7 +543,7 @@ impl Remotes for Repository {
             .env("LC_ALL", "C")
             .env("LANGUAGE", "")
             .run_to_end(cancel, |_| {})?;
-        // A remote that had no such branch says so: an error from most
+        // A remote that had no such ref says so: an error from most
         // Hosts, a warning from a plain `git` remote.
         let messages = &ended.output.messages;
         let gone = if ended.success {
@@ -526,31 +578,13 @@ impl Remotes for Repository {
             }
             .into());
         }
-        // Its remote-tracking branch goes too, if the push left it.
-        let tracking = format!("refs/remotes/{remote}/{branch}");
-        git.command(["update-ref", "-d", tracking.as_str()])
-            .current_dir(self.root())
-            .output()?;
         Ok(if gone {
             RemoteBranchDeleted::AlreadyGone
         } else {
             RemoteBranchDeleted::Deleted
         })
     }
-}
 
-/// Where a push goes.
-struct PushTarget {
-    remote: String,
-    /// The branch on the remote, such as `refs/heads/main`.
-    remote_ref: String,
-    /// The Upstream's shortened name, such as `origin/main`.
-    name: String,
-    /// How many commits the push takes, if that can be told.
-    commits: Option<usize>,
-}
-
-impl Repository {
     /// Where pushing `branch` to `new` goes, once it's checked it can.
     fn new_upstream(
         &self,

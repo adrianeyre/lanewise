@@ -7,6 +7,7 @@ import { afterEach, expect, test } from "vitest";
 
 import type { BranchesAndRemotes, CommandClient, ResetPreview } from "../commands/api";
 import { expectNoAxeViolations } from "../test/axe";
+import { submenuItems } from "../test/menu";
 import { detailsOf, fakePlatform, type FakeCommands, graphRow, graphWindows, historyCommit } from "../test/fakePlatform";
 import { CommitHistory } from "./CommitHistory";
 
@@ -78,7 +79,9 @@ test("a tag is made at the commit, annotated when it has a message, and a tag it
     deleteTag: () => ({ ok: true, value: null }),
   });
 
-  await user.click(within(await menuOn("Read the refs")).getByRole("menuitem", { name: `New tag at ${rows[1]!.shortId}…` }));
+  await menuOn("Read the refs");
+  await user.hover(screen.getByRole("menuitem", { name: "Tag" }));
+  await user.click(screen.getByRole("menuitem", { name: `New tag at ${rows[1]!.shortId}…` }));
   const dialog = screen.getByRole("dialog", { name: "New tag" });
   expect(within(dialog).getByRole("textbox", { name: "Tag name" })).toHaveFocus();
   await expectNoAxeViolations(container);
@@ -91,7 +94,10 @@ test("a tag is made at the commit, annotated when it has a message, and a tag it
     { repository: lanewise.root, name: "v2", commit: rows[1]!.id, message: "The second" },
   ]);
 
-  await user.click(within(await menuOn("Commit 0")).getByRole("menuitem", { name: "Delete tag “v1”…" }));
+  // Without a remote, a tag is only deleted here.
+  await menuOn("Commit 0");
+  expect(await submenuItems(user, "Tag")).toEqual([`New tag at ${rows[0]!.shortId}…`, "Rename tag…", "Delete local tag…"]);
+  await user.click(screen.getByRole("menuitem", { name: "Delete local tag…" }));
   const confirm = screen.getByRole("dialog", { name: "Delete tag “v1”?" });
   expect(within(confirm).getByRole("button", { name: "Keep the tag" })).toHaveFocus();
   await user.click(within(confirm).getByRole("button", { name: "Delete tag" }));
@@ -103,7 +109,9 @@ test("a tag name Git refuses is said in the dialog, which stays open", async () 
   const user = userEvent.setup();
   renderHistory({ createTag: ({ name }) => ({ ok: false, error: { kind: "tagExists", name } }) });
 
-  await user.click(within(await menuOn("Read the refs")).getByRole("menuitem", { name: `New tag at ${rows[1]!.shortId}…` }));
+  await menuOn("Read the refs");
+  await user.hover(screen.getByRole("menuitem", { name: "Tag" }));
+  await user.click(screen.getByRole("menuitem", { name: `New tag at ${rows[1]!.shortId}…` }));
   await user.keyboard("v1{Enter}");
 
   const dialog = screen.getByRole("dialog", { name: "New tag" });
@@ -247,11 +255,15 @@ test("a branch whose Label the commit carries is deleted here, on its Upstream's
     refs,
   );
 
-  const menu = await menuOn("Read the refs");
-  const labels = within(menu).getAllByRole("menuitem").map((item) => item.textContent);
-  expect(labels).toContain("Delete “feature”");
-  expect(labels).toContain("Delete “origin/feature” on origin…");
-  await user.click(within(menu).getByRole("menuitem", { name: "Delete “feature” and “origin/feature”…" }));
+  await menuOn("Read the refs");
+  expect(await submenuItems(user, "Branch")).toEqual([
+    `New branch at ${rows[1]!.shortId}…`,
+    "Rename branch…",
+    "Delete local branch",
+    "Delete origin branch…",
+    "Delete both branches…",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Delete both branches…" }));
   const dialog = screen.getByRole("dialog", { name: "Delete “feature” and “origin/feature”?" });
   await expectNoAxeViolations(container);
   await user.click(within(dialog).getByRole("button", { name: "Delete on origin and locally" }));
@@ -259,6 +271,66 @@ test("a branch whose Label the commit carries is deleted here, on its Upstream's
   await waitFor(() => expect(requests(fake, "deleteBranch")).toHaveLength(1));
   expect(requests(fake, "deleteRemoteBranch")).toEqual([{ repository: lanewise.root, remote: "origin", branch: "feature" }]);
   expect(requests(fake, "deleteBranch")).toEqual([{ repository: lanewise.root, name: "feature", confirmedTip: null }]);
+});
+
+test("a tag it carries is deleted on origin alone, or there and here, once confirmed, and a refusal is said in the dialog", async () => {
+  const user = userEvent.setup();
+  const refs: BranchesAndRemotes = {
+    local: [{ name: "main", commit: rows[0]!.id, current: true, upstream: null }],
+    remotes: [
+      { name: "fork", url: "https://example.com/fork.git", pushUrl: null, configured: true, branches: [] },
+      { name: "origin", url: "https://example.com/lanewise.git", pushUrl: null, configured: true, branches: [] },
+    ],
+    tags: [{ name: "v1", commit: rows[0]!.id }],
+    detached: null,
+  };
+  let refuse = true;
+  const { fake, container } = renderHistory(
+    {
+      deleteRemoteTag: () =>
+        refuse
+          ? { ok: false, error: { kind: "gitFailed", command: "git push", code: 1, message: "remote: protected tag" } }
+          : { ok: true, value: { kind: "deleted" } },
+      deleteTag: () => ({ ok: true, value: null }),
+    },
+    undefined,
+    refs,
+  );
+
+  // Origin, rather than the first remote, as a push's default is.
+  await menuOn("Commit 0");
+  expect(await submenuItems(user, "Tag")).toEqual([
+    `New tag at ${rows[0]!.shortId}…`,
+    "Rename tag…",
+    "Delete local tag…",
+    "Delete origin tag…",
+    "Delete both tags…",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Delete origin tag…" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete tag “v1” on origin?" });
+  // Focus starts on keeping it: a tag deleted on a remote goes for everyone.
+  expect(within(dialog).getByRole("button", { name: "Keep the tag" })).toHaveFocus();
+  expect(dialog).toHaveTextContent("This deletes “v1” on origin for everyone who uses it. The tag here stays.");
+  await user.click(within(dialog).getByRole("button", { name: "Delete on origin" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "“v1” wasn't deleted on its remote. The remote may protect it. Git stopped with exit code 1: remote: protected tag",
+  );
+  await expectNoAxeViolations(container);
+  await user.click(within(dialog).getByRole("button", { name: "Keep the tag" }));
+  expect(requests(fake, "deleteTag")).toEqual([]);
+
+  refuse = false;
+  await menuOn("Commit 0");
+  await user.hover(screen.getByRole("menuitem", { name: "Tag" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete both tags…" }));
+  const both = screen.getByRole("dialog", { name: "Delete tag “v1” here and on origin?" });
+  await user.click(within(both).getByRole("button", { name: "Delete on origin and locally" }));
+  expect(await screen.findByText("Deleted tag “v1” on origin. Deleted tag “v1” here too.")).toBeInTheDocument();
+  expect(requests(fake, "deleteRemoteTag")).toEqual([
+    { repository: lanewise.root, remote: "origin", tag: "v1" },
+    { repository: lanewise.root, remote: "origin", tag: "v1" },
+  ]);
+  expect(requests(fake, "deleteTag")).toEqual([{ repository: lanewise.root, name: "v1" }]);
 });
 
 test("a tag it carries is renamed, the dialog saying a name Git refuses", async () => {
@@ -274,7 +346,9 @@ test("a tag it carries is renamed, the dialog saying a name Git refuses", async 
     },
   });
 
-  await user.click(within(await menuOn("Commit 0")).getByRole("menuitem", { name: "Rename tag “v1”…" }));
+  await menuOn("Commit 0");
+  await user.hover(screen.getByRole("menuitem", { name: "Tag" }));
+  await user.click(screen.getByRole("menuitem", { name: "Rename tag…" }));
   const dialog = screen.getByRole("dialog", { name: "Rename tag “v1”" });
   const name = within(dialog).getByRole("textbox", { name: "New name" });
   expect(name).toHaveFocus();

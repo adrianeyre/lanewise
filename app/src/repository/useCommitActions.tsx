@@ -13,6 +13,7 @@ import { Dialog } from "../ui/Dialog";
 import { commits } from "./branchProblems";
 import { NameField, type StartCommit } from "./useBranchActions";
 import { describeFailure, describeRepositoryError } from "./problems";
+import { describeRemoteDeleteError } from "./remoteWords";
 import { recordUndo } from "./undo";
 
 /**
@@ -27,6 +28,11 @@ export interface CommitActions {
   tag: (commit: StartCommit) => void;
   /** Asks first, then deletes the tag `name`. */
   deleteTag: (name: string) => void;
+  /**
+   * Asks first, then deletes the tag `name` on `remote`, for everyone who
+   * uses it, and then, with `alsoLocal`, the tag here too.
+   */
+  deleteTagOnRemote: (name: string, remote: string, alsoLocal: boolean) => void;
   /** Asks for a new name, then renames the tag `name`, at the same commit. */
   renameTag: (name: string) => void;
   /**
@@ -69,6 +75,7 @@ interface Options {
 type Asking =
   | { kind: "tag"; commit: StartCommit }
   | { kind: "deleteTag"; name: string }
+  | { kind: "deleteTagOnRemote"; name: string; remote: string; alsoLocal: boolean }
   | { kind: "renameTag"; name: string }
   | { kind: "reword"; commit: StartCommit; message: string }
   /** `moved` if `HEAD` moved after the last preview was shown. */
@@ -210,6 +217,26 @@ export function useCommitActions({ commands, repository, onChanged, copyText, on
       done(`Deleted tag “${name}”.`);
     });
 
+  const deleteTagOnRemote = (name: string, remote: string, alsoLocal: boolean) =>
+    running(async () => {
+      const outcome = await commands.call("deleteRemoteTag", { repository: root, remote, tag: name });
+      if (!outcome.ok) return setDialogProblem(describeRemoteDeleteError(outcome.error, name, "tag"));
+      const onRemote =
+        outcome.value.kind === "alreadyGone"
+          ? `“${name}” wasn't on ${remote}, so there was nothing to delete there.`
+          : `Deleted tag “${name}” on ${remote}.`;
+      if (!alsoLocal) return done(onRemote);
+      const local = await commands.call("deleteTag", { repository: root, name });
+      if (!local.ok) {
+        // The tag on the remote has gone, whatever happens to the local one.
+        ask(null);
+        onChanged();
+        setSaid(onRemote);
+        return setProblem(describeCommitActionError(local.error, "deleteTag"));
+      }
+      done(`${onRemote} Deleted tag “${name}” here too.`);
+    });
+
   const renameTag = (from: string, to: string) =>
     running(async () => {
       const outcome = await commands.call("renameTag", { repository: root, from, to });
@@ -297,6 +324,13 @@ export function useCommitActions({ commands, repository, onChanged, copyText, on
         onDelete={(name) => void deleteTag(name)}
         onClose={() => ask(null)}
       />
+      <DeleteTagOnRemoteDialog
+        asking={asking?.kind === "deleteTagOnRemote" ? asking : null}
+        busy={busy}
+        problem={dialogProblem}
+        onDelete={(name, remote, alsoLocal) => void deleteTagOnRemote(name, remote, alsoLocal)}
+        onClose={() => ask(null)}
+      />
       <RenameTagDialog
         name={asking?.kind === "renameTag" ? asking.name : null}
         busy={busy}
@@ -327,6 +361,9 @@ export function useCommitActions({ commands, repository, onChanged, copyText, on
     },
     deleteTag: (name) => {
       if (!busy) ask({ kind: "deleteTag", name });
+    },
+    deleteTagOnRemote: (name, remote, alsoLocal) => {
+      if (!busy) ask({ kind: "deleteTagOnRemote", name, remote, alsoLocal });
     },
     renameTag: (name) => {
       if (!busy) ask({ kind: "renameTag", name });
@@ -437,6 +474,67 @@ function DeleteTagDialog({ name, busy, onDelete, onClose }: DeleteTagProps) {
               Delete tag
             </button>
             <button type="button" className="button" onClick={onClose} data-autofocus>
+              Keep the tag
+            </button>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+interface DeleteTagOnRemoteProps {
+  asking: { name: string; remote: string; alsoLocal: boolean } | null;
+  busy: boolean;
+  problem: string | null;
+  onDelete: (name: string, remote: string, alsoLocal: boolean) => void;
+  onClose: () => void;
+}
+
+/**
+ * Asks before deleting a tag on a remote, which goes for everyone who uses
+ * the remote, and the tag here with it, if that was chosen too.
+ */
+function DeleteTagOnRemoteDialog({ asking, busy, problem, onDelete, onClose }: DeleteTagOnRemoteProps) {
+  const problemId = useId();
+  const title =
+    asking === null
+      ? "Delete tag on a remote"
+      : asking.alsoLocal
+        ? `Delete tag “${asking.name}” here and on ${asking.remote}?`
+        : `Delete tag “${asking.name}” on ${asking.remote}?`;
+  return (
+    <Dialog open={asking !== null} onClose={onClose} title={title} closeLabel="Close, keeping the tag">
+      {asking !== null && (
+        <div className="branch-form">
+          <p className="warning">
+            This deletes “{asking.name}” on {asking.remote} for everyone who uses it.
+            {asking.alsoLocal ? " Then it deletes the tag here too." : " The tag here stays."} The commit it names
+            stays.
+          </p>
+          {problem !== null && (
+            <p id={problemId} role="alert" className="problem problem-output">
+              {problem}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button button-danger"
+              aria-disabled={busy || undefined}
+              aria-describedby={problem === null ? undefined : problemId}
+              onClick={() => {
+                if (!busy) onDelete(asking.name, asking.remote, asking.alsoLocal);
+              }}
+            >
+              {busy
+                ? "Deleting…"
+                : asking.alsoLocal
+                  ? `Delete on ${asking.remote} and locally`
+                  : `Delete on ${asking.remote}`}
+            </button>
+            {/* Focus starts on keeping it: a tag deleted on a remote goes for everyone. */}
+            <button type="button" className="button" data-autofocus onClick={onClose}>
               Keep the tag
             </button>
           </div>

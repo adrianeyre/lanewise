@@ -146,6 +146,7 @@ Every document in `docs/` is linked here, and from [the documentation's own inde
 - [ADR 0055: Web Mode reached only from its own page, with a fresh Access token, and never handed a key](docs/architectural-decision-record/0055-web-mode-reached-only-from-its-own-page-with-a-fresh-access-token-and-never-handed-a-key.md)
 - [ADR 0056: The Activity indicator moved by the user, and the Working tree row with its counts](docs/architectural-decision-record/0056-the-activity-indicator-moved-by-the-user-and-the-working-tree-row-with-its-counts.md)
 - [ADR 0057: CI split into jobs that run side by side, with coverage reported to Codecov](docs/architectural-decision-record/0057-ci-split-into-jobs-that-run-side-by-side-with-coverage-reported-to-codecov.md)
+- [ADR 0058: Branch and Tag submenus, with deletes here, on a remote, or both](docs/architectural-decision-record/0058-branch-and-tag-submenus-with-deletes-here-on-a-remote-or-both.md)
 
 </details>
 

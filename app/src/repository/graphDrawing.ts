@@ -59,7 +59,9 @@ export interface Dot {
   initials: string | null;
   /** The avatar's own colour, the same for every commit by the same author. */
   avatar: number;
-  /** The author's email, for their picture where it's shown. */
+  /** The author's name, for the avatar's tooltip. */
+  author: string;
+  /** The author's email, for their picture where it's shown, and the avatar's tooltip. */
   email: string;
 }
 
@@ -201,6 +203,7 @@ export function buildScene({
       selected: commit.id === selected,
       initials: commit.merged.length > 0 ? null : initialsOf(commit.author),
       avatar: avatarOf(commit.author),
+      author: commit.author,
       email: commit.email,
     });
     if (commit.farParents.length > 0) arrows.push({ ...at, direction: 1 });
@@ -228,6 +231,24 @@ export function buildScene({
   }
   return { lines, dots, arrows, stashes, columns: widest };
 }
+
+/** How far an avatar reaches from its middle, as `paint` draws it. */
+const avatarRadius = (lane: number) => lane * 0.4;
+
+/**
+ * The avatar under a point on the graph, if there is one: a merge's plain
+ * dot has none. Its ring, drawn on its edge, counts as on it.
+ */
+export function avatarAt(scene: Scene, x: number, y: number, lane: number): Dot | null {
+  const reach = avatarRadius(lane) + Math.max(1.5, lane / 10) / 2;
+  return (
+    scene.dots.find((dot) => dot.initials !== null && Math.hypot(dot.x - x, dot.y - y) <= reach) ?? null
+  );
+}
+
+/** What an author's avatar says when hovered: their name and email. */
+export const avatarTooltip = ({ author, email }: Pick<Dot, "author" | "email">): string =>
+  email === "" ? author : `${author} <${email}>`;
 
 /** The Theme's colours the graph is drawn in, as the canvas takes them. */
 export interface GraphColours {
@@ -363,7 +384,7 @@ export function paint(
     if (selected) ring(context, x, y, side * 0.75 + lane / 8, colours.focus);
   }
 
-  const avatar = lane * 0.4;
+  const avatar = avatarRadius(lane);
   const merge = lane / 5;
   context.font = `600 ${Math.round(lane * 0.36)}px system-ui, sans-serif`;
   context.textAlign = "center";

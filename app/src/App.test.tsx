@@ -1010,6 +1010,14 @@ test("a branch clicked in the Branches Widget selects its latest commit in the C
   await user.click(within(screen.getByRole("region", { name: "Stashes" })).getByRole("button", { name: /^Half done/ }));
   expect(await within(screen.getByRole("region", { name: "Stashes" })).findByRole("button", { name: "a.txt Modified" })).toBeVisible();
   await expectNoAxeViolations(container);
+
+  // A commit selected after it, the stash isn't any more, in the Stashes Widget or ringed on the graph.
+  const stashes = screen.getByRole("region", { name: "Stashes" });
+  expect(within(stashes).getByRole("button", { name: /^Half done/ })).toHaveAttribute("aria-current", "true");
+  await user.click(screen.getByRole("row", { name: /^Commit 1, / }));
+  await waitFor(() =>
+    expect(within(stashes).getByRole("button", { name: /^Half done/ })).not.toHaveAttribute("aria-current"),
+  );
 });
 
 test("a repository on a Host has Open repository, with its Host's logo, in Recent Repositories and beside its name, opening its page in the browser", async () => {

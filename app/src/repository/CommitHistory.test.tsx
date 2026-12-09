@@ -371,6 +371,28 @@ test("the graph is drawn beside the rows, hidden from screen readers: lanes, a m
   await expectNoAxeViolations(container);
 });
 
+test("hovering over an author's avatar on the graph shows their name and email as its tooltip", async () => {
+  measureAndRecord();
+  const { rows, segments } = straightHistory(4);
+  rows[2] = { ...rows[2]!, author: "Grace Hopper", email: "grace@example.com" };
+  const { container } = renderHistory({ graphWindow: graphWindows(rows, segments) });
+  await grid();
+  const canvas = container.querySelector("canvas")!;
+
+  fireEvent.mouseMove(canvas, { clientX: LANE, clientY: 2 * ROW + ROW / 2 });
+  expect(canvas).toHaveAttribute("title", "Grace Hopper <grace@example.com>");
+
+  fireEvent.mouseMove(canvas, { clientX: LANE + AVATAR / 2, clientY: ROW / 2 });
+  expect(canvas).toHaveAttribute("title", "Ada Lovelace <ada@example.com>");
+
+  // Off the avatar, between two rows, and off the graph, there's none.
+  fireEvent.mouseMove(canvas, { clientX: LANE, clientY: ROW });
+  expect(canvas).not.toHaveAttribute("title");
+  fireEvent.mouseMove(canvas, { clientX: LANE, clientY: 2 * ROW + ROW / 2 });
+  fireEvent.mouseLeave(canvas);
+  expect(canvas).not.toHaveAttribute("title");
+});
+
 test("selecting a commit on the graph or in the grid keeps the two in step", async () => {
   const user = userEvent.setup();
   const context = measureAndRecord();

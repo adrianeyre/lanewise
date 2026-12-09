@@ -399,6 +399,8 @@ export function RepositoryPage({
               selected={selectedCommit}
               onSelect={(commit) => {
                 setShowingStash(false);
+                // A commit selected, the stash selected before isn't, here or in the Stashes Widget.
+                if (selectedStash !== null) onSelectStash(null);
                 onSelectCommit(commit);
               }}
               refreshes={refreshes}
@@ -414,6 +416,7 @@ export function RepositoryPage({
               }
               onShowWorkingTree={() => {
                 setShowingStash(false);
+                if (selectedStash !== null) onSelectStash(null);
                 onSelectCommit(null);
               }}
               changes={tally}
@@ -465,7 +468,10 @@ export function RepositoryPage({
                   className="icon-button"
                   aria-label="Close the stash, showing what was there before"
                   title="Close"
-                  onClick={() => setShowingStash(false)}
+                  onClick={() => {
+                    setShowingStash(false);
+                    onSelectStash(null);
+                  }}
                 >
                   <X aria-hidden="true" className="button-icon" />
                 </button>

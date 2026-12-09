@@ -4,7 +4,9 @@ import type { GraphRow } from "../commands/api";
 import { canvasRecorder } from "../test/canvas";
 import { graphRow } from "../test/fakePlatform";
 import {
+  avatarAt,
   avatarOf,
+  avatarTooltip,
   buildScene,
   type GraphColours,
   initialsColour,
@@ -78,7 +80,12 @@ describe("the scene", () => {
 
   test("draws each commit's dot in its lane's colour, with its author's avatar, marking HEAD and the selected commit", () => {
     const drawn = scene(rows, segments, { selected: rows[2]!.id });
-    const ada = { initials: "AL", avatar: avatarOf("Ada Lovelace"), email: "ada@example.com" };
+    const ada = {
+      initials: "AL",
+      avatar: avatarOf("Ada Lovelace"),
+      author: "Ada Lovelace",
+      email: "ada@example.com",
+    };
 
     expect(drawn.dots).toEqual([
       { x: x(0), y: y(0), colour: 0, head: true, selected: false, ...ada },
@@ -92,6 +99,23 @@ describe("the scene", () => {
     const merge = graphRow(0, { merged: ["feature"] });
 
     expect(scene([merge], []).dots[0]).toMatchObject({ initials: null });
+  });
+
+  test("finds the avatar under a point, its ring included, but not a merge's plain dot or the lane between", () => {
+    const merge = graphRow(4, { merged: ["feature"] });
+    const drawn = scene([...rows, merge], segments);
+    const edge = LANE * 0.4;
+
+    expect(avatarAt(drawn, x(1), y(2), LANE)).toBe(drawn.dots[2]);
+    expect(avatarAt(drawn, x(0) + edge, y(3), LANE)).toBe(drawn.dots[3]);
+    expect(avatarAt(drawn, x(0), y(0) + ROW / 2, LANE)).toBeNull();
+    expect(avatarAt(drawn, x(1), y(0), LANE)).toBeNull();
+    expect(avatarAt(drawn, x(0), y(4), LANE)).toBeNull();
+  });
+
+  test("an avatar's tooltip names its author and their email", () => {
+    expect(avatarTooltip({ author: "Ada Lovelace", email: "ada@example.com" })).toBe("Ada Lovelace <ada@example.com>");
+    expect(avatarTooltip({ author: "Ada Lovelace", email: "" })).toBe("Ada Lovelace");
   });
 
   test("draws each stash as a square in a column of its own, right of every lane, beside the commit it was made on", () => {

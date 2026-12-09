@@ -291,7 +291,7 @@ Where the newest Activity running shows, once it has run a moment: a spinner, it
 _Avoid_: Spinner, loader, progress toast, status bar
 
 **Avatar**:
-The circle a commit is drawn as in the Commit graph: its author's initials, in a colour of their own, ringed in the commit's lane colour. Drawn from the author's name alone, never fetched.
+The circle a commit is drawn as in the Commit graph: its author's initials, in a colour of their own, ringed in the commit's lane colour, whose tooltip names the author and their email. Drawn from the author's name alone, never fetched.
 _Avoid_: Profile picture, gravatar
 
 **Palette**:

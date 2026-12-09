@@ -33,6 +33,8 @@ import { Splitter } from "../ui/Splitter";
 import { openRemoteBranch } from "./branchMenus";
 import { CommitBranchMenu, commitActions, labelActions } from "./CommitBranchMenu";
 import {
+  avatarAt,
+  avatarTooltip,
   buildScene,
   columnX,
   type GraphColours,
@@ -484,6 +486,9 @@ export function CommitHistory({
       }),
     [rowAt, graph.segments, top, onScreen, row, lane, scrollTop, selected, stashesOn, selectedStash],
   );
+  // Where the pointer is over the graph, so the avatar under it, scrolled there or moved to, names its author.
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const hovered = pointer === null ? null : avatarAt(scene, pointer.x, pointer.y, lane);
   const drawn = new Set<number>();
   for (let index = first; index < last; index++) drawn.add(index);
   if (count > 0) drawn.add(current);
@@ -692,8 +697,14 @@ export function CommitHistory({
                 // Nothing is drawn until the viewport's size is known.
                 measured={viewportSize.width > 0}
                 pictures={pictures}
+                tooltip={hovered === null ? undefined : avatarTooltip(hovered)}
                 onClick={onGraphClick}
                 onContextMenu={onGraphMenu}
+                onMouseMove={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  setPointer({ x: event.clientX - box.left, y: event.clientY - box.top });
+                }}
+                onMouseLeave={() => setPointer(null)}
               />
             </div>
             <div className="history-rows" style={{ height: count * row }}>
@@ -828,8 +839,12 @@ interface CanvasProps {
   measured: boolean;
   /** Authors' pictures, by email, where they're shown; `loaded` changes as more load. */
   pictures: { of: (email: string) => CanvasImageSource | null; loaded: number } | null;
+  /** The name and email of the author whose avatar the pointer is on, if it's on one. */
+  tooltip: string | undefined;
   onClick: (event: MouseEvent<HTMLCanvasElement>) => void;
   onContextMenu: (event: MouseEvent<HTMLCanvasElement>) => void;
+  onMouseMove: (event: MouseEvent<HTMLCanvasElement>) => void;
+  onMouseLeave: () => void;
 }
 
 /**
@@ -837,7 +852,19 @@ interface CanvasProps {
  * history, and sharp on a high-density screen. It is drawn again when the
  * Theme changes, in the new Theme's colours.
  */
-function GraphCanvas({ scene, width, height, lane, measured, pictures, onClick, onContextMenu }: CanvasProps) {
+function GraphCanvas({
+  scene,
+  width,
+  height,
+  lane,
+  measured,
+  pictures,
+  tooltip,
+  onClick,
+  onContextMenu,
+  onMouseMove,
+  onMouseLeave,
+}: CanvasProps) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const context = useRef<CanvasRenderingContext2D | null>(null);
   const [colours, setColours] = useState<GraphColours | null>(null);
@@ -877,8 +904,11 @@ function GraphCanvas({ scene, width, height, lane, measured, pictures, onClick, 
       ref={canvasRef}
       className="history-canvas"
       style={{ width, height }}
+      title={tooltip}
       onClick={onClick}
       onContextMenu={onContextMenu}
+      onMouseMove={onMouseMove}
+      onMouseLeave={onMouseLeave}
     />
   );
 }

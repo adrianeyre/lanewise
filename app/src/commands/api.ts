@@ -1300,10 +1300,19 @@ export interface DeleteRemoteBranchRequest {
   branch: string;
 }
 
-/** What deleting a branch on a remote did. */
+/** `deleteRemoteTag`: deletes the tag `tag` on `remote`, leaving the tag here. */
+export interface DeleteRemoteTagRequest {
+  repository: Path;
+  /** The remote's name, such as `origin`. */
+  remote: string;
+  /** The tag's name, such as `v1.0`. */
+  tag: string;
+}
+
+/** What deleting a branch, or a tag, on a remote did. */
 export type RemoteBranchDeleted =
   | { kind: "deleted" }
-  /** The remote had lost it already: only its remote-tracking branch here was left, and that has gone. */
+  /** The remote had lost it already, or never had it: a branch's remote-tracking branch here, if left, has gone. */
   | { kind: "alreadyGone" };
 
 /** Where a fetch, pull or push is. */
@@ -2296,6 +2305,11 @@ export interface Commands {
   };
   deleteRemoteBranch: {
     request: DeleteRemoteBranchRequest;
+    response: RemoteBranchDeleted;
+    error: RemoteError;
+  };
+  deleteRemoteTag: {
+    request: DeleteRemoteTagRequest;
     response: RemoteBranchDeleted;
     error: RemoteError;
   };

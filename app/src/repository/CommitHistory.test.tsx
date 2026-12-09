@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { CommandClient, GraphRow, GraphWindowRequest, LayoutToken, Stash } from "../commands/api";
 import { expectNoAxeViolations } from "../test/axe";
+import { menuItems, submenuItems } from "../test/menu";
 import { canvasRecorder } from "../test/canvas";
 import {
   fakePlatform,
@@ -436,19 +437,24 @@ test("the Branch menu makes a branch at the selected commit, and acts on the bra
   const menu = await screen.findByRole("button", { name: `Branch actions for commit ${rows[1]!.shortId}` });
   await user.click(menu);
   // GitKraken's order: the commit's own actions, its tags, then each branch's.
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+  expect(menuItems()).toEqual([
     `Check out commit ${rows[1]!.shortId}…`,
-    `New branch at ${rows[1]!.shortId}…`,
+    "Branch",
     `Reset “main” to ${rows[1]!.shortId}`,
     `Revert commit ${rows[1]!.shortId}`,
     "Edit commit message…",
     `Cherry-pick commit ${rows[1]!.shortId} onto “main”`,
-    `New tag at ${rows[1]!.shortId}…`,
+    "Tag",
     "Check out “feature/x”",
     "Merge “feature/x” into “main”…",
-    "Rename “feature/x”…",
-    "Delete “feature/x”",
   ]);
+  // The Branch submenu makes a branch, and renames and deletes the one whose Label it carries.
+  expect(await submenuItems(user, "Branch")).toEqual([
+    `New branch at ${rows[1]!.shortId}…`,
+    "Rename branch…",
+    "Delete local branch",
+  ]);
+  expect(await submenuItems(user, "Tag")).toEqual([`New tag at ${rows[1]!.shortId}…`]);
   await user.click(screen.getByRole("menuitem", { name: "Check out “feature/x”" }));
   expect(await screen.findByText("Checked out “feature/x”.")).toBeVisible();
   expect(changes).toBe(1);
@@ -457,17 +463,21 @@ test("the Branch menu makes a branch at the selected commit, and acts on the bra
   row("Draw the lanes").focus();
   await user.click(await screen.findByRole("button", { name: `Branch actions for commit ${rows[0]!.shortId}` }));
   // HEAD's commit isn't checked out, reset to or cherry-picked, since it's where HEAD is.
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-    `New branch at ${rows[0]!.shortId}…`,
+  expect(menuItems()).toEqual([
+    "Branch",
     `Revert commit ${rows[0]!.shortId}`,
     "Edit commit message…",
-    `New tag at ${rows[0]!.shortId}…`,
-    "Rename tag “v0.1.0”…",
-    "Delete tag “v0.1.0”…",
-    "Rename “main”…",
+    "Tag",
     "Check out “origin/main” as a local branch",
     "Merge “origin/main” into “main”…",
   ]);
+  expect(await submenuItems(user, "Tag")).toEqual([
+    `New tag at ${rows[0]!.shortId}…`,
+    "Rename tag…",
+    "Delete local tag…",
+  ]);
+  // It carries two branches' Labels, so each item names its branch.
+  expect(await submenuItems(user, "Branch")).toEqual([`New branch at ${rows[0]!.shortId}…`, "Rename branch “main”…"]);
   await user.click(screen.getByRole("menuitem", { name: `New branch at ${rows[0]!.shortId}…` }));
   const dialog = screen.getByRole("dialog", { name: "New branch" });
   expect(dialog).toHaveTextContent(`It starts at commit ${rows[0]!.shortId} “Draw the lanes”, and isn't checked out.`);
@@ -541,16 +551,14 @@ test("a right click on a commit opens its actions there, as Shift+F10 and the Me
   const menu = await screen.findByRole("menu", { name: `Actions for commit ${rows[1]!.shortId}` });
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
     `Check out commit ${rows[1]!.shortId}…`,
-    `New branch at ${rows[1]!.shortId}…`,
+    "Branch",
     `Reset “main” to ${rows[1]!.shortId}`,
     `Revert commit ${rows[1]!.shortId}`,
     "Edit commit message…",
     `Cherry-pick commit ${rows[1]!.shortId} onto “main”`,
-    `New tag at ${rows[1]!.shortId}…`,
+    "Tag",
     "Check out “feature/x”",
     "Merge “feature/x” into “main”…",
-    "Rename “feature/x”…",
-    "Delete “feature/x”",
   ]);
   // It selected the commit, and focus is on its first action.
   expect(selectedSummary()).toEqual(["Read the refs"]);

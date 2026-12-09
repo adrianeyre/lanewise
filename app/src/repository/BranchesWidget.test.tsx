@@ -23,6 +23,7 @@ import type {
   SetUpstreamRequest,
 } from "../commands/api";
 import { expectNoAxeViolations } from "../test/axe";
+import { menuItems, submenuItems } from "../test/menu";
 import { fakePlatform, type FakeCommands, historyCommit } from "../test/fakePlatform";
 import { Copying } from "../ui/Copyable";
 import { BranchesWidget } from "./BranchesWidget";
@@ -222,13 +223,20 @@ const namesIn = (group: string) =>
     .map((item) => item.querySelector(".branch-name")?.textContent);
 
 /** Opens the menu of the branch named `name`, from the keyboard, and chooses `item`. */
-async function choose(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
+/** Chooses an item in `name`'s menu by the keyboard, through the submenus `path` names before it. */
+async function choose(user: ReturnType<typeof userEvent.setup>, name: string, ...path: string[]) {
   screen.getByRole("button", { name: `Actions for ${name}` }).focus();
   await user.keyboard("{Enter}");
-  const menu = screen.getByRole("menu", { name: `Actions for ${name}` });
-  const wanted = within(menu).getByRole("menuitem", { name: item });
-  while (document.activeElement !== wanted) await user.keyboard("{ArrowDown}");
-  await user.keyboard("{Enter}");
+  let menu = screen.getByRole("menu", { name: `Actions for ${name}` });
+  for (const [index, item] of path.entries()) {
+    const wanted = within(menu).getByRole("menuitem", { name: item });
+    while (document.activeElement !== wanted) await user.keyboard("{ArrowDown}");
+    if (index === path.length - 1) await user.keyboard("{Enter}");
+    else {
+      await user.keyboard("{ArrowRight}");
+      menu = screen.getByRole("menu", { name: item });
+    }
+  }
 }
 
 test("the Widget lists the local branches, with the current one marked, the remote-tracking branches by remote, and the tags", async () => {
@@ -247,41 +255,40 @@ test("the Widget lists the local branches, with the current one marked, the remo
 
   // The current branch can't be checked out again, merged into itself, reset to or deleted.
   await user.click(screen.getByRole("button", { name: "Actions for main" }));
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-    "Set Upstream…",
-    "Rename…",
-    "New branch from “main”…",
-    "New tag at “main”…",
-  ]);
+  expect(menuItems()).toEqual(["Set Upstream…", "Branch", "Tag"]);
+  expect(await submenuItems(user, "Branch")).toEqual(["New branch from “main”…", "Rename branch…"]);
+  expect(await submenuItems(user, "Tag")).toEqual(["New tag at “main”…"]);
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Actions for feature/x" }));
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+  expect(menuItems()).toEqual([
     "Check out",
     "Merge into “main”…",
     "Set Upstream…",
-    "Rename…",
-    "New branch from “feature/x”…",
-    "New tag at “feature/x”…",
+    "Branch",
+    "Tag",
     "Reset “main” to “feature/x”",
-    "Delete “feature/x”",
+  ]);
+  // Without an Upstream, only the local branch is there to delete.
+  expect(await submenuItems(user, "Branch")).toEqual([
+    "New branch from “feature/x”…",
+    "Rename branch…",
+    "Delete local branch",
   ]);
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Actions for origin/dev" }));
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-    "Check out as “dev”",
-    "Merge into “main”…",
-    "New branch from “origin/dev”…",
-    "New tag at “origin/dev”…",
-    "Reset “main” to “origin/dev”",
-    "Delete on origin…",
-  ]);
+  expect(menuItems()).toEqual(["Check out as “dev”", "Merge into “main”…", "Branch", "Tag", "Reset “main” to “origin/dev”"]);
+  // No local branch tracks it, so it's only deleted on its remote.
+  expect(await submenuItems(user, "Branch")).toEqual(["New branch from “origin/dev”…", "Delete origin branch…"]);
   await user.keyboard("{Escape}");
   // A tag's commit is HEAD's here, so it isn't offered to check out.
   await user.click(screen.getByRole("button", { name: "Actions for tag v0.1.0" }));
-  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-    "New branch from “v0.1.0”…",
-    "Rename…",
-    "Delete tag “v0.1.0”…",
+  expect(menuItems()).toEqual(["Branch", "Tag"]);
+  expect(await submenuItems(user, "Branch")).toEqual(["New branch from “v0.1.0”…"]);
+  expect(await submenuItems(user, "Tag")).toEqual([
+    "Rename tag…",
+    "Delete local tag…",
+    "Delete origin tag…",
+    "Delete both tags…",
   ]);
   await expectNoAxeViolations(container);
 });
@@ -367,7 +374,7 @@ test("a branch renamed from its menu keeps focus on it, under its new name", asy
   renderBranches(repository.commands);
   await screen.findByRole("button", { name: "Actions for feature/x" });
 
-  await choose(user, "feature/x", "Rename…");
+  await choose(user, "feature/x", "Branch", "Rename branch…");
   const field = within(screen.getByRole("dialog", { name: "Rename “feature/x”" })).getByRole("textbox", {
     name: "New name",
   });
@@ -387,7 +394,7 @@ test("a branch whose commits no other ref has is only deleted once the user conf
   const { container } = renderBranches(repository.commands);
   await screen.findByRole("button", { name: "Actions for feature/x" });
 
-  await choose(user, "feature/x", "Delete “feature/x”");
+  await choose(user, "feature/x", "Branch", "Delete local branch");
   const dialog = await screen.findByRole("dialog", { name: "Delete “feature/x”?" });
   expect(dialog).toHaveTextContent(
     "“feature/x” has 12 commits that no other branch, remote-tracking branch or tag has. Deleting it loses them:",
@@ -404,7 +411,7 @@ test("a branch whose commits no other ref has is only deleted once the user conf
   expect(screen.getByRole("button", { name: "Actions for feature/x" })).toHaveFocus();
   expect(namesIn("Local branches")).toContain("feature/x");
 
-  await choose(user, "feature/x", "Delete “feature/x”");
+  await choose(user, "feature/x", "Branch", "Delete local branch");
   await user.click(
     within(await screen.findByRole("dialog", { name: "Delete “feature/x”?" })).getByRole("button", {
       name: "Delete and lose 12 commits",
@@ -425,7 +432,7 @@ test("a branch whose commits another ref has is deleted at once, and announced",
   renderBranches(branchRepository().commands);
   await screen.findByRole("button", { name: "Actions for done" });
 
-  await choose(user, "done", "Delete “done”");
+  await choose(user, "done", "Branch", "Delete local branch");
 
   expect(await within(widget()).findByText("Deleted branch “done”.")).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -488,7 +495,7 @@ test("an action that fails outside a dialog says why", async () => {
   const { container } = renderBranches(commands);
   await screen.findByRole("button", { name: "Actions for done" });
 
-  await choose(user, "done", "Delete “done”");
+  await choose(user, "done", "Branch", "Delete local branch");
 
   expect(await within(widget()).findByRole("alert")).toHaveTextContent(
     "The branch wasn't deleted: there's no branch called “done” any more.",
@@ -1039,13 +1046,14 @@ test("a branch is deleted on its Upstream's remote, alone or with the local bran
   await screen.findByRole("region", { name: "Local branches" });
 
   await user.click(screen.getByRole("button", { name: "Actions for feature/x" }));
-  const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-  expect(items.slice(-3)).toEqual([
-    "Delete “feature/x”",
-    "Delete “origin/dev” on origin…",
-    "Delete “feature/x” and “origin/dev”…",
+  expect(await submenuItems(user, "Branch")).toEqual([
+    "New branch from “feature/x”…",
+    "Rename branch…",
+    "Delete local branch",
+    "Delete origin branch…",
+    "Delete both branches…",
   ]);
-  await user.click(screen.getByRole("menuitem", { name: "Delete “feature/x” and “origin/dev”…" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete both branches…" }));
   const dialog = screen.getByRole("dialog", { name: "Delete “feature/x” and “origin/dev”?" });
   // Focus starts on keeping it: a branch deleted on a remote goes for everyone.
   expect(within(dialog).getByRole("button", { name: "Keep the branch" })).toHaveFocus();
@@ -1072,7 +1080,7 @@ test("a remote-tracking branch is deleted on its remote alone, and a remote's re
   renderBranches(repository.commands);
   await screen.findByRole("region", { name: "Local branches" });
 
-  await choose(user, "origin/protected", "Delete on origin…");
+  await choose(user, "origin/protected", "Branch", "Delete origin branch…");
   const dialog = screen.getByRole("dialog", { name: "Delete “protected” on origin?" });
   await user.click(within(dialog).getByRole("button", { name: "Delete on origin" }));
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
@@ -1080,7 +1088,7 @@ test("a remote-tracking branch is deleted on its remote alone, and a remote's re
   );
   await user.click(within(dialog).getByRole("button", { name: "Keep the branch" }));
 
-  await choose(user, "origin/dev", "Delete on origin…");
+  await choose(user, "origin/dev", "Branch", "Delete origin branch…");
   await user.click(
     within(screen.getByRole("dialog", { name: "Delete “dev” on origin?" })).getByRole("button", { name: "Delete on origin" }),
   );
@@ -1167,7 +1175,8 @@ test("a tag is renamed from its menu", async () => {
   render(<Page commands={fake.platform.commands} />);
   await user.click(await screen.findByRole("button", { name: /^Tags/ }));
   await user.click(screen.getByRole("button", { name: "Actions for tag v0.1.0" }));
-  await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
+  await user.hover(screen.getByRole("menuitem", { name: "Tag" }));
+  await user.click(screen.getByRole("menuitem", { name: "Rename tag…" }));
   const dialog = screen.getByRole("dialog", { name: "Rename tag “v0.1.0”" });
   await user.clear(within(dialog).getByRole("textbox", { name: "New name" }));
   await user.keyboard("v0.1{Enter}");

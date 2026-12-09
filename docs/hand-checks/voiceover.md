@@ -194,20 +194,22 @@ Model Provider API key (PRD §8.2). Lanewise never provides one.
 3. Under the local branches heading, the current branch is read as current,
    with the word "Current". Tab to "Actions for voiceover-check, pop-up button"
    and press Space. The menu opens on its first item, "Check out", and
-   ↓ and ↑ move through "Merge into “main”…", "Rename…" and "Delete". Fn+←
-   and Fn+→ go to the first and last item.
+   ↓ and ↑ move through "Merge into “main”…", "Set Upstream…", "Branch,
+   submenu" and "Tag, submenu". → on "Branch" opens it on "New branch from
+   “voiceover-check”…", with "Rename branch…" and "Delete local branch" below,
+   and ← closes it. Fn+← and Fn+→ go to the first and last item.
 4. Press Return on "Check out". VoiceOver reads "Checked out “voiceover-check”." and
    the branch is now the current one.
 5. **From the Commit graph.** In the grid, select an older commit. Tab to "Branch
-   actions for commit *abc1234*" and press Space. Choose "New branch at
-   *abc1234*…": the dialog says it starts at that commit. Esc closes the
+   actions for commit *abc1234*" and press Space. Open "Branch" with → and choose
+   "New branch at *abc1234*…": the dialog says it starts at that commit. Esc closes the
    dialog, and focus returns to the menu button.
 6. **With changes in the way.** Make a change that checking out `main` would
    overwrite, then check out `main`. The dialog "Check out “main”?" names the
    files. "Stash changes and check out" reads "Checked out “main”. Your
    uncommitted changes are in the stash “…”." Cancel leaves everything as it
    was.
-7. Rename and Delete. Their dialogs are "Rename “name”" and "Delete
+7. Rename branch… and Delete local branch, in the Branch submenu. Their dialogs are "Rename “name”" and "Delete
    “name”?". After Delete, focus goes to "New branch…". After Rename, it goes
    to the renamed row.
 

@@ -73,7 +73,7 @@ pub struct DeleteRemoteBranch {
     pub branch: String,
 }
 
-/// What deleting a branch on a remote did.
+/// What deleting a branch, or a tag, on a remote did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RemoteBranchDeleted {
@@ -82,6 +82,20 @@ pub enum RemoteBranchDeleted {
     /// The remote had lost it already: only its remote-tracking branch was
     /// left here, and that has gone.
     AlreadyGone,
+}
+
+/// `deleteRemoteTag`: deletes a tag on a remote with `git push --delete`.
+/// It answers once the remote has, since it sends nothing but the deletion.
+/// The tag here is left alone: `deleteTag` deletes that.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeleteRemoteTag {
+    /// The repository's `root`, as `openRepository` gave it.
+    pub repository: PathBuf,
+    /// The remote's name, such as `origin`.
+    pub remote: String,
+    /// The tag's name, such as `v1.0`.
+    pub tag: String,
 }
 
 /// A branch on a remote that a push makes the current branch's Upstream.
@@ -497,6 +511,22 @@ impl Command for DeleteRemoteBranch {
     }
 }
 
+impl Command for DeleteRemoteTag {
+    const NAME: &'static str = "deleteRemoteTag";
+    type Response = RemoteBranchDeleted;
+    type Error = RemoteError;
+
+    fn run(self) -> Result<RemoteBranchDeleted, RemoteError> {
+        let repository = open(&self.repository)?;
+        let git = system_git().ok_or(RemoteError::Git(GitRunError::GitUnavailable))?;
+        match repository.delete_remote_tag(&git, &self.remote, &self.tag, &Cancel::new()) {
+            Ok(CoreRemoteBranchDeleted::Deleted) => Ok(RemoteBranchDeleted::Deleted),
+            Ok(CoreRemoteBranchDeleted::AlreadyGone) => Ok(RemoteBranchDeleted::AlreadyGone),
+            Err(error) => Err(RemoteError::from_core(&repository, error)),
+        }
+    }
+}
+
 fn find(operation: u64) -> Result<Arc<Operation>, RemoteError> {
     OPERATIONS
         .find(operation)
@@ -697,6 +727,23 @@ mod tests {
         assert_eq!(
             serde_json::to_value(RemoteBranchDeleted::AlreadyGone).unwrap(),
             json!({ "kind": "alreadyGone" })
+        );
+    }
+
+    #[test]
+    fn deleting_a_tag_on_a_remote_names_both() {
+        assert_eq!(
+            serde_json::from_value::<DeleteRemoteTag>(json!({
+                "repository": "/work/lanewise",
+                "remote": "origin",
+                "tag": "v1.0"
+            }))
+            .unwrap(),
+            DeleteRemoteTag {
+                repository: "/work/lanewise".into(),
+                remote: "origin".into(),
+                tag: "v1.0".into()
+            }
         );
     }
 

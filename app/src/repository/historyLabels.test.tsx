@@ -8,6 +8,7 @@ import { afterEach, expect, test } from "vitest";
 import type { BranchesAndRemotes, CommandClient, PullRequest } from "../commands/api";
 import { HISTORY_COLUMNS_KEY } from "../settings/localSettings";
 import { expectNoAxeViolations } from "../test/axe";
+import { submenuItems } from "../test/menu";
 import { fakePlatform, type FakeCommands, graphRow, graphWindows } from "../test/fakePlatform";
 import { type Copy, Copying } from "../ui/Copyable";
 import { CommitHistory } from "./CommitHistory";
@@ -175,9 +176,11 @@ test("a right click on a Label, in its row or among every Label +N shows, opens 
   const names = within(menu)
     .getAllByRole("menuitem")
     .map((item) => item.textContent);
-  expect(names.slice(0, 3)).toEqual(["Check out “feature”", "Merge “feature” into “main”…", "Rename “feature”…"]);
-  expect(names).toContain("New branch at " + rows[1]!.shortId + "…");
-  // Only this Label's: not the other Labels on the commit.
+  expect(names.slice(0, 2)).toEqual(["Check out “feature”", "Merge “feature” into “main”…"]);
+  // Its Branch submenu renames and deletes only this Label's branch, not the other Labels on the commit.
+  const branch = await submenuItems(user, "Branch");
+  expect(branch.slice(0, 2)).toEqual([`New branch at ${rows[1]!.shortId}…`, "Rename branch…"]);
+  expect(branch.some((name) => name?.includes("topic"))).toBe(false);
   expect(names.some((name) => name?.includes("origin/topic"))).toBe(false);
   await user.keyboard("{Escape}");
 

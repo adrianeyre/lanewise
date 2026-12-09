@@ -90,6 +90,7 @@ Every document in `docs/`, by what it is for.
 - [ADR 0055: Web Mode reached only from its own page, with a fresh Access token, and never handed a key](architectural-decision-record/0055-web-mode-reached-only-from-its-own-page-with-a-fresh-access-token-and-never-handed-a-key.md)
 - [ADR 0056: The Activity indicator moved by the user, and the Working tree row with its counts](architectural-decision-record/0056-the-activity-indicator-moved-by-the-user-and-the-working-tree-row-with-its-counts.md)
 - [ADR 0057: CI split into jobs that run side by side, with coverage reported to Codecov](architectural-decision-record/0057-ci-split-into-jobs-that-run-side-by-side-with-coverage-reported-to-codecov.md)
+- [ADR 0058: Branch and Tag submenus, with deletes here, on a remote, or both](architectural-decision-record/0058-branch-and-tag-submenus-with-deletes-here-on-a-remote-or-both.md)
 
 </details>
 

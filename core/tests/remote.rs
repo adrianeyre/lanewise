@@ -682,3 +682,60 @@ fn deleting_a_branch_on_a_remote_needs_the_remote_and_a_valid_name() {
         );
     }
 }
+
+fn delete_tag_on_remote(
+    repository: &Repository,
+    remote: &str,
+    tag: &str,
+) -> Result<RemoteBranchDeleted, RemoteError> {
+    repository.delete_remote_tag(&git(), remote, tag, &Cancel::new())
+}
+
+#[test]
+fn deletes_a_tag_on_the_remote_and_leaves_the_local_tag() {
+    let remote = Remote::new();
+    run_git(&remote.mine, &["tag", "v1.0"]);
+    run_git(&remote.mine, &["push", "--quiet", "origin", "v1.0"]);
+    let repository = remote.open();
+
+    assert_eq!(
+        delete_tag_on_remote(&repository, "origin", "v1.0").unwrap(),
+        RemoteBranchDeleted::Deleted
+    );
+    assert!(!has_ref(&remote.bare, "refs/tags/v1.0"));
+    // The local tag is the user's to delete, or keep.
+    assert!(has_ref(&remote.mine, "refs/tags/v1.0"));
+}
+
+#[test]
+fn a_tag_the_remote_never_had_is_said_to_be_gone_already() {
+    let remote = Remote::new();
+    run_git(&remote.mine, &["tag", "local-only"]);
+    let repository = remote.open();
+
+    assert_eq!(
+        delete_tag_on_remote(&repository, "origin", "local-only").unwrap(),
+        RemoteBranchDeleted::AlreadyGone
+    );
+    assert!(has_ref(&remote.mine, "refs/tags/local-only"));
+}
+
+#[test]
+fn deleting_a_tag_on_a_remote_needs_the_remote_and_a_valid_name() {
+    let remote = Remote::new();
+    let repository = remote.open();
+
+    assert!(matches!(
+        delete_tag_on_remote(&repository, "elsewhere", "v1.0"),
+        Err(RemoteError::RemoteNotFound { remote }) if remote == "elsewhere"
+    ));
+    for name in ["", "-f", "two..dots", "HEAD"] {
+        assert!(
+            matches!(
+                delete_tag_on_remote(&repository, "origin", name),
+                Err(RemoteError::InvalidName { .. })
+            ),
+            "{name:?}"
+        );
+    }
+}

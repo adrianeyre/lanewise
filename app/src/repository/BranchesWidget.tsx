@@ -24,11 +24,14 @@ import { useCopy } from "../ui/Copyable";
 import { ContextMenu, Menu, type MenuItem } from "../ui/Menu";
 import { SectionHeading, useSectionOpen } from "../ui/Section";
 import {
-  atCommitItems,
   deleteItems,
   localCheckOut,
   localTracking,
   openRemoteBranch,
+  resetItems,
+  submenu,
+  tagItems,
+  tagRemote,
   upstreamOnRemote,
 } from "./branchMenus";
 import { describeFailure, describeRepositoryError } from "./problems";
@@ -222,16 +225,47 @@ export function BranchesWidget({
   const mergeInto = current === undefined ? "Merge into HEAD…" : `Merge into “${current}”…`;
   const into = current === undefined ? "HEAD" : `“${current}”`;
   const headCommit = list?.detached ?? currentBranch?.commit ?? null;
-  /** Starting a branch or tag at `commit`, and resetting the current branch to it, for `named`'s menu. */
-  const atItems = (commit: string | null, named: string, id: string): MenuItem[] =>
-    commit === null
-      ? []
-      : [
-          { kind: "separator", id: `at:${id}` },
-          ...atCommitItems(actions, more, startAt(commit), named, into, commit === headCommit, id).map((item) =>
-            saying(item, item.id.startsWith("new:") ? "branch" : "commit"),
-          ),
-        ];
+  /**
+   * The Branch submenu, starting a branch at `commit` and then `rest`, such
+   * as renaming and deleting it; the Tag submenu, starting a tag there and
+   * then `tags`; and resetting the current branch to it: for `named`'s menu.
+   */
+  const atItems = (
+    commit: string | null,
+    named: string,
+    id: string,
+    rest: MenuItem[] = [],
+    tags: MenuItem[] = [],
+  ): MenuItem[] => {
+    const start = commit === null ? null : startAt(commit);
+    const branch: MenuItem[] = [
+      ...(start === null
+        ? []
+        : [
+            {
+              kind: "action" as const,
+              id: `new:${id}`,
+              label: `New branch from ${named}…`,
+              onSelect: () => actions.create({ kind: "commit", commit: start }),
+            },
+          ]),
+      ...rest,
+    ];
+    const tag: MenuItem[] = [
+      ...(start === null
+        ? []
+        : [{ kind: "action" as const, id: `tag:${id}`, label: `New tag at ${named}…`, onSelect: () => more.tag(start) }]),
+      ...tags,
+    ];
+    const items = [
+      ...submenu("Branch", id, branch).map((item) => saying(item, "branch")),
+      ...submenu("Tag", id, tag).map((item) => saying(item, "commit")),
+      ...(start === null
+        ? []
+        : resetItems(more, start, named, into, commit === headCommit, id).map((item) => saying(item, "commit"))),
+    ];
+    return items.length === 0 ? [] : [{ kind: "separator", id: `at:${id}` }, ...items];
+  };
   /** Copying `name`, where the platform can copy. */
   const copyItems = (what: string, name: string, id: string): MenuItem[] =>
     more.copyName === null
@@ -245,11 +279,6 @@ export function BranchesWidget({
             onSelect: commitAction(() => more.copyName?.(what, name)),
           },
         ];
-  /** Deleting `local`, `onRemote`, or both, with a separator before them if there are any. */
-  const deleting = (local: LocalBranch, id: string): MenuItem[] => {
-    const items = deleteItems(actions, local, upstreamOnRemote(local, list), id).map((item) => saying(item, "branch"));
-    return items.length === 0 ? [] : [{ kind: "separator", id: `deletes:${id}` }, ...items];
-  };
   const localItems = (branch: LocalBranch): MenuItem[] => [
     ...(branch.current
       ? []
@@ -273,35 +302,15 @@ export function BranchesWidget({
       label: branch.upstream === null ? "Set Upstream…" : "Change Upstream…",
       onSelect: remoteAction(() => remoteActions.setUpstream(branch, remoteBranches)),
     },
-    { kind: "action", id: "rename", label: "Rename…", onSelect: branchAction(() => actions.rename(branch.name)) },
-    ...atItems(branch.commit, `“${branch.name}”`, branch.name),
-    ...deleting(branch, branch.name),
+    ...atItems(branch.commit, `“${branch.name}”`, branch.name, [
+      { kind: "action", id: "rename", label: "Rename branch…", onSelect: () => actions.rename(branch.name) },
+      ...deleteItems(actions, branch, upstreamOnRemote(branch, list), branch.name),
+    ]),
     ...copyItems("branch name", branch.name, branch.name),
   ];
   const remoteBranchItems = (remote: Remote, branch: Remote["branches"][number]): MenuItem[] => {
     const onRemote = { remote: remote.name, branch: branch.branch, name: branch.name };
-    const tracking = localTracking(list, onRemote);
-    const deletes: MenuItem[] = remote.configured
-      ? [
-          { kind: "separator", id: "delete" },
-          {
-            kind: "action",
-            id: "deleteOnRemote",
-            label: `Delete on ${remote.name}…`,
-            onSelect: branchAction(() => actions.removeOnRemote(onRemote)),
-          },
-          ...(tracking === null || tracking.current
-            ? []
-            : [
-                {
-                  kind: "action" as const,
-                  id: "deleteBoth",
-                  label: `Delete on ${remote.name} and local “${tracking.name}”…`,
-                  onSelect: branchAction(() => actions.removeOnRemote(onRemote, tracking.name)),
-                },
-              ]),
-        ]
-      : [];
+    const deletes = remote.configured ? deleteItems(actions, localTracking(list, onRemote), onRemote, branch.name) : [];
     return [
       {
         kind: "action",
@@ -315,12 +324,11 @@ export function BranchesWidget({
         label: mergeInto,
         onSelect: branchAction(() => actions.merge({ kind: "remote", name: branch.name })),
       },
-      ...atItems(branch.commit, `“${branch.name}”`, branch.name),
-      ...deletes,
+      ...atItems(branch.commit, `“${branch.name}”`, branch.name, deletes),
       ...copyItems("branch name", branch.name, branch.name),
     ];
   };
-  const tagItems = (tag: Tag): MenuItem[] => [
+  const tagRowItems = (tag: Tag): MenuItem[] => [
     ...(tag.commit === headCommit
       ? []
       : [
@@ -331,25 +339,17 @@ export function BranchesWidget({
             onSelect: branchAction(() => actions.checkOutCommit(startAt(tag.commit))),
           },
         ]),
-    {
-      kind: "action",
-      id: "new",
-      label: `New branch from “${tag.name}”…`,
-      onSelect: branchAction(() => actions.create({ kind: "commit", commit: startAt(tag.commit) })),
-    },
-    {
-      kind: "action",
-      id: "renameTag",
-      label: "Rename…",
-      onSelect: commitAction(() => more.renameTag(tag.name)),
-    },
-    { kind: "separator", id: "delete" },
-    {
-      kind: "action",
-      id: "deleteTag",
-      label: `Delete tag “${tag.name}”…`,
-      onSelect: commitAction(() => more.deleteTag(tag.name)),
-    },
+    ...submenu("Branch", tag.name, [
+      {
+        kind: "action",
+        id: "new",
+        label: `New branch from “${tag.name}”…`,
+        onSelect: () => actions.create({ kind: "commit", commit: startAt(tag.commit) }),
+      },
+    ]).map((item) => saying(item, "branch")),
+    ...submenu("Tag", tag.name, tagItems(more, tag.name, tagRemote(list), tag.name)).map((item) =>
+      saying(item, "commit"),
+    ),
     ...copyItems("tag name", tag.name, tag.name),
   ];
   /** Opens a row's menu at `at`, giving focus back to `returnTo` as it closes. */
@@ -563,7 +563,7 @@ export function BranchesWidget({
                     key={tag.name}
                     data-tag={tag.name}
                     className="branch-row"
-                    {...rowMenu(`Actions for tag ${tag.name}`, () => tagItems(tag))}
+                    {...rowMenu(`Actions for tag ${tag.name}`, () => tagRowItems(tag))}
                   >
                     <TagIcon aria-hidden="true" className="button-icon branch-icon" />
                     <BranchName
@@ -576,7 +576,7 @@ export function BranchesWidget({
                     <Menu
                       label={<Ellipsis aria-hidden="true" className="button-icon" />}
                       ariaLabel={`Actions for tag ${tag.name}`}
-                      items={tagItems(tag)}
+                      items={tagRowItems(tag)}
                     />
                   </li>
                 ))}

@@ -73,6 +73,7 @@
 //! | `startPull`              | [`StartPull`]              | [`RemoteStarted`]                  | [`RemoteError`]              |
 //! | `startPush`              | [`StartPush`]              | [`RemoteStarted`]                  | [`RemoteError`]              |
 //! | `deleteRemoteBranch`     | [`DeleteRemoteBranch`]     | [`RemoteBranchDeleted`]            | [`RemoteError`]              |
+//! | `deleteRemoteTag`        | [`DeleteRemoteTag`]        | [`RemoteBranchDeleted`]            | [`RemoteError`]              |
 //! | `remoteProgress`         | [`RemoteProgress`]         | [`RemoteReport`]                   | [`RemoteError`]              |
 //! | `cancelRemote`           | [`CancelRemote`]           | `null`                             | [`RemoteError`]              |
 //! | `remoteOperation`        | [`RemoteOperation`]        | [`RemoteStarted`] or `null`        | [`RemoteError`]              |
@@ -214,9 +215,9 @@ pub use operation::{
 pub use page::{Cursor, Page, PageRequest};
 pub use rebase::{AbortRebase, InProgressRebase, RebaseError, RebaseInProgress};
 pub use remote::{
-    CancelRemote, DeleteRemoteBranch, NewUpstream, PullMode, Pulled, Pushed, RemoteBranchDeleted,
-    RemoteError, RemoteOperation, RemoteOperationKind, RemoteProgress, RemoteReport, RemoteStarted,
-    RemoteState, StartFetch, StartPull, StartPush, StoppedPull,
+    CancelRemote, DeleteRemoteBranch, DeleteRemoteTag, NewUpstream, PullMode, Pulled, Pushed,
+    RemoteBranchDeleted, RemoteError, RemoteOperation, RemoteOperationKind, RemoteProgress,
+    RemoteReport, RemoteStarted, RemoteState, StartFetch, StartPull, StartPush, StoppedPull,
 };
 pub use remote_config::{
     AddRemote, RemoteConfigError, RemoveRemote, RenameRemote, SetRemoteUrl, SetUpstream,
@@ -311,6 +312,7 @@ pub const NAMES: &[&str] = &[
     StartPull::NAME,
     StartPush::NAME,
     DeleteRemoteBranch::NAME,
+    DeleteRemoteTag::NAME,
     RemoteProgress::NAME,
     CancelRemote::NAME,
     RemoteOperation::NAME,
@@ -413,6 +415,7 @@ fn dispatch(name: &str, request: Value) -> Reply {
         StartPull::NAME => run::<StartPull>(request),
         StartPush::NAME => run::<StartPush>(request),
         DeleteRemoteBranch::NAME => run::<DeleteRemoteBranch>(request),
+        DeleteRemoteTag::NAME => run::<DeleteRemoteTag>(request),
         RemoteProgress::NAME => run::<RemoteProgress>(request),
         CancelRemote::NAME => run::<CancelRemote>(request),
         RemoteOperation::NAME => run::<RemoteOperation>(request),

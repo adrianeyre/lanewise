@@ -133,24 +133,26 @@ export function describeRemoteError(error: RemoteError, kind: RemoteOperationKin
 }
 
 /**
- * What to tell the user when deleting `name`, a remote-tracking branch such
- * as `origin/topic`, on its remote failed. Git's own words are part of it,
+ * What to tell the user when deleting `name` on its remote failed: a
+ * remote-tracking branch such as `origin/topic`, or, `what` says, a tag. Git's own words are part of it,
  * as Git wrote them, such as the remote's reason for refusing, unless it's
  * a Sign-in Failure, which is explained instead.
  */
-export function describeRemoteDeleteError(error: RemoteError, name: string): string {
+export function describeRemoteDeleteError(error: RemoteError, name: string, what: "branch" | "tag" = "branch"): string {
   const didNotDelete = `“${name}” wasn't deleted on its remote`;
   switch (error.kind) {
     case "remoteNotFound":
       return `${didNotDelete}: there's no remote called “${error.remote}” any more.`;
     case "invalidName":
-      return `${didNotDelete}: Git doesn't allow “${error.name}” as a branch name.`;
+      return `${didNotDelete}: Git doesn't allow “${error.name}” as a ${what} name.`;
     case "gitUnavailable":
       return `${didNotDelete}: Lanewise can't find a Git 2.40 or later to run. Install one, then open the repository again.`;
     case "signInFailed":
       return describeSignInFailure(didNotDelete, error.failure);
-    case "gitFailed":
-      return `${didNotDelete}. The remote may protect it, or it may be the remote's default branch. ${error.code === null ? "Git was stopped" : `Git stopped with exit code ${error.code}`}${error.message === "" ? "." : `:\n${error.message}`}`;
+    case "gitFailed": {
+      const why = what === "branch" ? "The remote may protect it, or it may be the remote's default branch." : "The remote may protect it.";
+      return `${didNotDelete}. ${why} ${error.code === null ? "Git was stopped" : `Git stopped with exit code ${error.code}`}${error.message === "" ? "." : `:\n${error.message}`}`;
+    }
     default:
       return describeRemoteError(error, "push").replace(didNot.push, didNotDelete);
   }

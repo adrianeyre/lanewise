@@ -145,6 +145,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A 503 with no body, which the SDK won't retry. */
+const noBody = () => new Response(null, { status: 503, headers: { "x-should-retry": "false" } });
+
 describe("the Anthropic Model Provider", () => {
   test("is offered in Settings, sending to api.anthropic.com, with its API-key page and the catalog's section", () => {
     const [offered] = MODEL_PROVIDERS;
@@ -351,17 +354,23 @@ describe("failures", () => {
     ],
     ["being overloaded", apiError(529, "overloaded_error", "Overloaded"), { kind: "unavailable", message: "Overloaded" }],
     ["failing on its side", apiError(500, "api_error", "Internal server error"), { kind: "unavailable", message: "Internal server error" }],
-    [
-      "an error with no body",
-      new Response(null, { status: 503, headers: { "x-should-retry": "false" } }),
-      { kind: "unavailable", message: "503 status code (no body)" },
-    ],
   ])("tells %s by the SDK's error class", async (_, response, failure) => {
     const { connection } = fakeAnthropic(() => response.clone());
 
     await expect(failureOf(anthropic.suggest(request, selection, connection))).resolves.toEqual(failure);
     await expect(failureOf(anthropic.listModels(fakeAnthropic(() => response.clone()).connection))).resolves.toEqual(failure);
     expect(aiFailureWords(new ModelProviderError(failure), () => "Anthropic (Claude)")).not.toMatch(/sk-ant|undefined|\[object/);
+  });
+
+  test("tells an error with no body by the SDK's own words, which name the endpoint", async () => {
+    await expect(failureOf(anthropic.suggest(request, selection, fakeAnthropic(noBody).connection))).resolves.toEqual({
+      kind: "unavailable",
+      message: "503 status code (no body) (path: /v1/messages)",
+    });
+    await expect(failureOf(anthropic.listModels(fakeAnthropic(noBody).connection))).resolves.toEqual({
+      kind: "unavailable",
+      message: "503 status code (no body) (path: /v1/models)",
+    });
   });
 
   test("says Anthropic couldn't be reached when the request can't be made", async () => {

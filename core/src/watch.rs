@@ -229,7 +229,10 @@ impl Filter<'_> {
 
     fn path_counts(&mut self, path: &Path) -> bool {
         if let Some(in_git_dir) = within(&self.places.git_dirs, path) {
-            let in_git_dir = slashed(&in_git_dir);
+            // Git names none of the files that count so.
+            let Some(in_git_dir) = slashed(&in_git_dir) else {
+                return false;
+            };
             let in_git_dir = in_git_dir.as_slice();
             // Git writes a file as a lock, then renames it into place.
             if in_git_dir.ends_with(b".lock") {
@@ -266,10 +269,10 @@ impl Filter<'_> {
         let Ok(index) = self.gix.index_or_empty() else {
             return false;
         };
-        if index
-            .entry_by_path(slashed(path).as_slice().into())
-            .is_some()
-        {
+        let Some(in_index) = slashed(path) else {
+            return false;
+        };
+        if index.entry_by_path(in_index.as_slice().into()).is_some() {
             return false;
         }
         if self.excludes.is_none() {
@@ -305,9 +308,13 @@ fn within(folders: &[PathBuf], path: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// A relative path as Git has it, with `/` between folders.
-fn slashed(path: &Path) -> Vec<u8> {
-    gix::path::to_unix_separators_on_windows(gix::path::into_bstr(path))
-        .into_owned()
-        .into()
+/// A relative path as Git has it, with `/` between folders, or `None` if it
+/// can't be written as Git writes one: on Windows, a name that isn't Unicode.
+fn slashed(path: &Path) -> Option<Vec<u8>> {
+    let path = gix::path::into_bstr(path).ok()?;
+    Some(
+        gix::path::to_unix_separators_on_windows(path)
+            .into_owned()
+            .into(),
+    )
 }

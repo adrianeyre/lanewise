@@ -8,13 +8,13 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-gix = { version = "0.88.0", default-features = false, features = ["max-performance-safe", "sha1", "status"] }
-notify = "8.2.0"
-thiserror = "2.0.21"
+gix = { version = "0.91.0", default-features = false, features = ["max-performance", "sha1", "status"] }
+notify = "9.0.1"
+thiserror = "2.0.24"
 
 # Signals git's process group on cancellation, so it stops cleanly.
 [target.'cfg(unix)'.dependencies]
-libc = "0.2.189"
+libc = "0.2.192"
 
 [dev-dependencies]
 tempfile = "3.27.0"

@@ -8,6 +8,7 @@ use gix::diff::blob::{
     pipeline::{Mode, WorktreeRoots},
     platform::prepare_diff::Operation,
     platform::resource::Data,
+    sources::byte_lines,
 };
 use gix::object::tree::EntryKind;
 
@@ -364,9 +365,7 @@ impl Repository {
         path: &str,
         in_index: Option<&Entry>,
     ) -> Result<Option<Entry>, HistoryError> {
-        let file = self
-            .root()
-            .join(gix::path::from_bstr(gix::bstr::BStr::new(path)));
+        let file = self.root().join(path);
         let metadata = match std::fs::symlink_metadata(&file) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -511,22 +510,27 @@ impl Repository {
             .gix
             .diff_resource_cache(Mode::ToGit, roots)
             .map_err(HistoryError::from_gix)?;
-        let null = gix::ObjectId::null(self.gix.object_hash());
         for (entry, path, kind) in [
             (old, old_path, ResourceKind::OldOrSource),
             (new, new_path, ResourceKind::NewOrDestination),
         ] {
-            // A side that isn't there is a null ID, which reads as missing.
-            let (id, mode) = entry.map_or((null, EntryKind::Blob), |e| (e.id, e.kind));
+            // A side that isn't there has no ID, which reads as missing.
+            let (id, mode) = entry.map_or((None, EntryKind::Blob), |e| (Some(e.id), e.kind));
             cache
                 .set_resource(id, mode, path.into(), kind, &self.gix.objects)
                 .map_err(HistoryError::from_gix)?;
         }
         let prepared = cache.prepare_diff().map_err(HistoryError::from_gix)?;
-        let algorithm = match prepared.operation {
-            Operation::InternalDiff { algorithm } => algorithm,
+        let (algorithm, change) = match prepared.operation {
+            Operation::InternalDiff { algorithm, change } => (algorithm, change),
             // The resource cache is made to diff internally even then.
-            Operation::ExternalCommand { .. } => Default::default(),
+            Operation::ExternalCommand { change, .. } => (Default::default(), change),
+            // The file went from the working tree after it was found there.
+            Operation::NeitherExists => {
+                return Err(HistoryError::ChangeNotFound {
+                    path: new_path.to_owned(),
+                });
+            }
             Operation::SourceOrDestinationIsBinary => {
                 let size = |data: Data<'_>| match data {
                     Data::Missing => None,
@@ -541,8 +545,9 @@ impl Repository {
         };
 
         // Lines keep their endings, so a last line that gained or lost its
-        // newline is changed, as `git diff` has it.
-        let input = InternedInput::new(prepared.old.intern_source(), prepared.new.intern_source());
+        // newline is changed, as `git diff` has it. `patch_input` drops them.
+        let (old, new) = change.patch_data();
+        let input = InternedInput::new(byte_lines(old), byte_lines(new));
         let diff = diff_with_slider_heuristics(algorithm, &input);
         let out = UnifiedDiff::new(&diff, &input, hunks, ContextSize::symmetrical(CONTEXT))
             .consume()

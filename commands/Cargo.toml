@@ -14,16 +14,16 @@ keyring = "4.2.0"
 lanewise-core = { version = "0.1.0", path = "../core" }
 lanewise-graph = { version = "0.1.0", path = "../graph" }
 # Lanewise's own logs, kept in rolling files on this machine (`logs`).
-log = { version = "0.4.34", features = ["std"] }
+log = { version = "0.4.35", features = ["std"] }
 # The operating system's name and version, for Copy diagnostics.
 os_info = "3.15.0"
 # Finding what looks like a key or a token in a log line, to hide it.
-regex = "1.13.1"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+regex = "1.13.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 # The Host Integrations' API calls, trusting the OS's certificates, as a
 # GitHub Enterprise Server behind a company's own authority needs.
-ureq = { version = "3.4.2", features = ["platform-verifier"] }
+ureq = { version = "3.6.0", features = ["platform-verifier"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

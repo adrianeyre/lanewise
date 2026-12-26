@@ -1,6 +1,6 @@
 {
   "name": "lanewise",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "private": true,
   "description": "A free, open-source desktop Git client with a visual commit graph and AI-assisted merge conflict resolution",
   "license": "MIT",
